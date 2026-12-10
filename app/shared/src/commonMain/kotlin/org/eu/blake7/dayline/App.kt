@@ -1,0 +1,105 @@
+package org.eu.blake7.dayline
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import org.eu.blake7.dayline.core.model.ProviderType
+import org.eu.blake7.dayline.core.model.School
+
+@Composable
+fun App() {
+    val model = remember { AppModel() }
+    LaunchedEffect(Unit) { model.boot() }
+
+    DaylineTheme {
+        val school = model.school
+        if (model.onboardingStep == OnboardingStep.Done && school != null) {
+            Shell(model, school)
+        } else {
+            OnboardingScreen(model)
+        }
+        // Hosted at the root so both onboarding and the shell can open it.
+        if (model.portalLoginOpen && school != null && school.providerType == ProviderType.PUBLIC_FEED) {
+            val reauthId = model.portalLoginReauthId
+            PortalLoginDialog(
+                school = school,
+                onSession = { cookies, name ->
+                    model.connectPortal(cookies.cookies, name, reauthId)
+                    model.closePortalLogin()
+                },
+                onDismiss = { model.closePortalLogin() },
+            )
+        }
+    }
+}
+
+private data class Tab(val screen: Screen, val icon: ImageVector)
+
+private val tabs = listOf(
+    Tab(Screen.Dashboard, Icons.Default.Home),
+    Tab(Screen.Timetable, Icons.Default.List),
+    Tab(Screen.Calendar, Icons.Default.DateRange),
+    Tab(Screen.Notices, Icons.Default.Notifications),
+    Tab(Screen.More, Icons.Default.MoreVert),
+)
+
+/**
+ * A floating menu bar, docked bottom-center: the selected tab is a filled icon
+ * button, the rest are plain. Content stays clear of it via bottom padding.
+ */
+@Composable
+private fun Shell(model: AppModel, school: School) {
+    // Pushed (non-tab) screens close with system back.
+    BackPressHandler(enabled = model.screen != Screen.More && !tabs.any { it.screen == model.screen }) {
+        model.go(Screen.Dashboard)
+    }
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().padding(bottom = 88.dp)) {
+            ScreenContent(model, school)
+        }
+        // Standard bottom navigation: label + icon per destination.
+        NavigationBar(modifier = Modifier.align(Alignment.BottomCenter)) {
+            tabs.forEach { tab ->
+                NavigationBarItem(
+                    selected = model.screen == tab.screen,
+                    onClick = { model.go(tab.screen) },
+                    icon = { Icon(tab.icon, contentDescription = tab.screen.label) },
+                    label = { Text(tab.screen.label) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScreenContent(model: AppModel, school: School) {
+    Crossfade(targetState = model.screen, label = "screen") { screen ->
+        when (screen) {
+            Screen.Dashboard -> DashboardScreen(model, school)
+            Screen.Timetable -> TimetableScreen(model, school)
+            Screen.Calendar -> CalendarScreen(model, school)
+            Screen.Notices -> NoticesScreen(model, school)
+            Screen.More -> MoreScreen(model, school)
+            Screen.Tasks -> TasksScreen(model)
+            Screen.Results -> ResultsScreen(model)
+        }
+    }
+}
