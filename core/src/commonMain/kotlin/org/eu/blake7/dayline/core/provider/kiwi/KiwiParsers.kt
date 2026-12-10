@@ -1,10 +1,14 @@
 package org.eu.blake7.dayline.core.provider.kiwi
 
 import kotlinx.datetime.LocalDate
+import org.eu.blake7.dayline.core.model.AbsenceForm
+import org.eu.blake7.dayline.core.model.AbsenceTypeOption
 import org.eu.blake7.dayline.core.model.CalendarEvent
 import org.eu.blake7.dayline.core.model.CalendarMonth
 import org.eu.blake7.dayline.core.model.EventKind
 import org.eu.blake7.dayline.core.model.MonthRef
+import org.eu.blake7.dayline.core.model.PortalBlock
+import org.eu.blake7.dayline.core.model.PortalCell
 import org.eu.blake7.dayline.core.model.NceaResultGroup
 import org.eu.blake7.dayline.core.model.NceaResultSection
 import org.eu.blake7.dayline.core.model.NceaStandard
@@ -262,6 +266,141 @@ internal fun parseStudentDetails(html: String): List<Pair<String, String>> {
             label to value
         }
         .distinctBy { it.first }
+}
+
+/**
+ * Any portal page as ordered native blocks: headings, standalone text, links and
+ * tables, walked in document order. This is how pages without a purpose-built
+ * parser (reports, finances, medical and caregiver details, groups, awards) go
+ * native without hand-writing a parser per page.
+ */
+internal fun parsePortalBlocks(html: String): List<PortalBlock> {
+    val root = Xml.parse(html)
+    val out = mutableListOf<PortalBlock>()
+    fun collect(el: org.eu.blake7.dayline.core.provider.XmlElement) {
+        when (el.tag) {
+            "script", "style", "nav", "head", "header", "footer" -> return
+            "h1", "h2", "h3", "h4", "h5" -> {
+                val t = el.allText().trim()
+                if (t.isNotEmpty()) out.add(PortalBlock.Heading(t))
+                return
+            }
+            "table" -> {
+                collectTable(el, out)
+                return
+            }
+            "a" -> {
+                val href = el.attr("href")
+                val t = el.allText().trim()
+                if (!href.isNullOrEmpty() && t.isNotEmpty()) {
+                    out.add(PortalBlock.Link(t, href))
+                    return
+                }
+            }
+        }
+        // Hidden Bootstrap modals (the password-gated child switch) are not page content.
+        val cls = el.attr("class") ?: ""
+        if (cls.contains("modal") || cls.split(Regex("\\s+")).contains("d-none")) return
+        // A container's own text (report titles, notes) is content; keep it in order.
+        el.text.trim().takeIf { it.length > 2 }?.let { out.add(PortalBlock.Text(it)) }
+        el.children.forEach { collect(it) }
+    }
+    collect(root)
+    return out
+}
+
+/**
+ * Portal tables come in two shapes: data tables with a header row of th cells
+ * (financial charges), and detail tables whose section title is a full-th row and
+ * whose data rows carry the label in th and the value in td (medical, caregiver).
+ * Both reduce to a header line (when present) and cell rows in document order.
+ */
+private fun collectTable(table: org.eu.blake7.dayline.core.provider.XmlElement, out: MutableList<PortalBlock>) {
+    val rows = table.all(tag = "tr").mapNotNull { r ->
+        val cells = r.children.filter { it.tag == "th" || it.tag == "td" }
+        if (cells.isEmpty()) null else cells
+    }
+    if (rows.isEmpty()) return
+
+    fun cellsText(cells: List<org.eu.blake7.dayline.core.provider.XmlElement>) =
+        cells.joinToString(" ") { it.allText().trim() }.trim()
+
+    var headers: List<String> = emptyList()
+    var pending = mutableListOf<List<PortalCell>>()
+    fun flush() {
+        if (pending.isNotEmpty()) {
+            out.add(PortalBlock.Table(headers, pending.toList()))
+            pending = mutableListOf()
+            headers = emptyList()
+        }
+    }
+
+    rows.forEachIndexed { index, cells ->
+        val allTh = cells.all { it.tag == "th" }
+        val dataFollows = rows.drop(index + 1).any { r -> r.any { it.tag == "td" } }
+        when {
+            // A multi-cell all-th row before data is the column header row.
+            allTh && cells.size > 1 && dataFollows -> {
+                flush()
+                headers = cells.map { it.allText().trim() }
+            }
+            // A lone all-th row is a section title (medical, caregiver tables).
+            allTh -> {
+                flush()
+                val text = cellsText(cells)
+                if (text.isNotEmpty()) out.add(PortalBlock.Heading(text))
+            }
+            else -> pending.add(cells.map { c ->
+                PortalCell(c.allText().trim(), c.first(tag = "a")?.attr("href"))
+            })
+        }
+    }
+    flush()
+}
+
+/**
+ * The absence-reporting form: CSRF field name/value (the name itself is
+ * session-bound), the day radios, and the type options with their per-type
+ * instruction text, matched through each option's data-target.
+ */
+internal fun parseAbsenceForm(html: String): AbsenceForm? {
+    val root = Xml.parse(html)
+    val form = root.all(tag = "form").firstOrNull { f ->
+        f.all(tag = "input").any { (it.attr("name") ?: "").startsWith("sk") && it.attr("type") == "hidden" } &&
+            f.all(tag = "input").any { it.attr("name") == "absence_day" }
+    } ?: return null
+    val labels = root.all(tag = "label").associate { (it.attr("for") ?: "") to it.allText().trim() }
+    val csrf = form.all(tag = "input").first { (it.attr("name") ?: "").startsWith("sk") }
+        ?: return null
+    val days = form.all(tag = "input").filter { it.attr("name") == "absence_day" }
+        .mapNotNull { r ->
+            val value = r.attr("value") ?: return@mapNotNull null
+            value to (labels[r.attr("id")] ?: value)
+        }
+    val defaultDay = form.all(tag = "input")
+        .firstOrNull { it.attr("name") == "absence_day" && it.attr("checked") != null }
+        ?.attr("value")
+    val helpers = form.allWithClass("absence-type-response").mapNotNull { resp ->
+        val key = "." + (resp.attr("class")?.split(Regex("\\s+"))
+            ?.firstOrNull { it.startsWith("absence-type-response-") } ?: return@mapNotNull null)
+        key to (resp.first(tag = "div")?.allText()?.trim() ?: "")
+    }.toMap()
+    val types = form.first(tag = "select")?.all(tag = "option")
+        ?.mapNotNull { opt ->
+            val value = opt.attr("value") ?: return@mapNotNull null
+            if (value.isEmpty()) return@mapNotNull null
+            AbsenceTypeOption(value, opt.allText().trim(), helpers[opt.attr("data-target")] ?: "")
+        }
+        ?: emptyList()
+    if (days.isEmpty() || types.isEmpty()) return null
+    return AbsenceForm(
+        action = form.attr("action") ?: "",
+        csrfName = csrf.attr("name") ?: "",
+        csrfValue = csrf.attr("value") ?: "",
+        days = days,
+        defaultDay = defaultDay,
+        types = types,
+    )
 }
 
 internal fun formatMinutes(minutes: Int): String {

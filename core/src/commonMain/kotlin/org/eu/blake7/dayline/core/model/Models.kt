@@ -225,6 +225,8 @@ data class AbsenceForm(
     val csrfValue: String,
     /** (value, label) radio choices: yesterday / today / tomorrow. */
     val days: List<Pair<String, String>> = emptyList(),
+    /** The day the portal pre-selects. */
+    val defaultDay: String? = null,
     val types: List<AbsenceTypeOption> = emptyList(),
 )
 

@@ -72,18 +72,21 @@ private fun Shell(model: AppModel, school: School) {
         model.go(Screen.Dashboard)
     }
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().padding(bottom = 88.dp)) {
+        Box(Modifier.fillMaxSize().padding(bottom = if (model.portalPage == null) 88.dp else 0.dp)) {
             ScreenContent(model, school)
         }
-        // Standard bottom navigation: label + icon per destination.
-        NavigationBar(modifier = Modifier.align(Alignment.BottomCenter)) {
-            tabs.forEach { tab ->
-                NavigationBarItem(
-                    selected = model.screen == tab.screen,
-                    onClick = { model.go(tab.screen) },
-                    icon = { Icon(tab.icon, contentDescription = tab.screen.label) },
-                    label = { Text(tab.screen.label) },
-                )
+        // Standard bottom navigation: label + icon per destination. Portal pages
+        // open over the shell, so the bar steps aside while one is up.
+        if (model.portalPage == null) {
+            NavigationBar(modifier = Modifier.align(Alignment.BottomCenter)) {
+                tabs.forEach { tab ->
+                    NavigationBarItem(
+                        selected = model.screen == tab.screen,
+                        onClick = { model.go(tab.screen) },
+                        icon = { Icon(tab.icon, contentDescription = tab.screen.label) },
+                        label = { Text(tab.screen.label) },
+                    )
+                }
             }
         }
     }
@@ -91,15 +94,19 @@ private fun Shell(model: AppModel, school: School) {
 
 @Composable
 private fun ScreenContent(model: AppModel, school: School) {
-    Crossfade(targetState = model.screen, label = "screen") { screen ->
-        when (screen) {
-            Screen.Dashboard -> DashboardScreen(model, school)
-            Screen.Timetable -> TimetableScreen(model, school)
-            Screen.Calendar -> CalendarScreen(model, school)
-            Screen.Notices -> NoticesScreen(model, school)
-            Screen.More -> MoreScreen(model, school)
-            Screen.Tasks -> TasksScreen(model)
-            Screen.Results -> ResultsScreen(model)
+    when (model.portalPage) {
+        is AppModel.PortalPage.Tables -> PortalPageScreen(model)
+        AppModel.PortalPage.Absence -> AbsenceReportScreen(model)
+        null -> Crossfade(targetState = model.screen, label = "screen") { screen ->
+            when (screen) {
+                Screen.Dashboard -> DashboardScreen(model, school)
+                Screen.Timetable -> TimetableScreen(model, school)
+                Screen.Calendar -> CalendarScreen(model, school)
+                Screen.Notices -> NoticesScreen(model, school)
+                Screen.More -> MoreScreen(model, school)
+                Screen.Tasks -> TasksScreen(model)
+                Screen.Results -> ResultsScreen(model)
+            }
         }
     }
 }

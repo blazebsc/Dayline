@@ -73,11 +73,13 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.todayIn
 import kotlinx.datetime.toLocalDateTime
+import org.eu.blake7.dayline.core.model.AbsenceForm
 import org.eu.blake7.dayline.core.model.AttendanceSummary
 import org.eu.blake7.dayline.core.model.CalendarMonth
 import org.eu.blake7.dayline.core.model.EventKind
 import org.eu.blake7.dayline.core.model.MonthRef
 import org.eu.blake7.dayline.core.model.Notice
+import org.eu.blake7.dayline.core.model.PortalBlock
 import org.eu.blake7.dayline.core.model.ProviderType
 import org.eu.blake7.dayline.core.model.School
 import org.eu.blake7.dayline.core.model.Task
@@ -433,6 +435,9 @@ private fun AttendanceStatsCard(model: AppModel) {
                     TextButton(onClick = { model.loadAttendanceSummary() }) {
                         Text("Check the last 10 weeks")
                     }
+                    TextButton(onClick = { model.openPortalPage(AppModel.PortalPage.Absence) }) {
+                        Text("Report an absence")
+                    }
                 }
             }
         }
@@ -531,6 +536,20 @@ fun ResultsScreen(model: AppModel) {
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp),
                 ) {
+                    // This year's sections, or the whole history.
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = !model.showAllResults,
+                            onClick = { model.setAllResults(false) },
+                            label = { Text("This year") },
+                        )
+                        FilterChip(
+                            selected = model.showAllResults,
+                            onClick = { model.setAllResults(true) },
+                            label = { Text("All years") },
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
                     error?.let {
                         Text(
                             it,
@@ -543,7 +562,22 @@ fun ResultsScreen(model: AppModel) {
                         ExpiredSignInRow(model)
                         Spacer(Modifier.height(8.dp))
                     }
-                    if (model.results.isEmpty()) {
+                    if (model.showAllResults && model.allResultsState is LoadState.Error) {
+                        Text(
+                            (model.allResultsState as LoadState.Error).message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (model.showAllResults && model.allResultsState == LoadState.Loading) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Loading every year…", style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    if (model.displayResults.isEmpty()) {
                         EmptyState(
                             icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
                             title = "No results",
@@ -551,7 +585,7 @@ fun ResultsScreen(model: AppModel) {
                                 "account yet.",
                         ) {}
                     } else {
-                        model.results.forEach { section ->
+                        model.displayResults.forEach { section ->
                             Spacer(Modifier.height(16.dp))
                             PanelCard {
                                 Column(Modifier.padding(16.dp)) {
@@ -1402,15 +1436,15 @@ private fun DataCard(model: AppModel) {
 @Composable
 fun MoreScreen(model: AppModel, school: School) {
     var showReset by remember { mutableStateOf(false) }
-    var portalPage by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var portalViewer by remember { mutableStateOf<Pair<String, String>?>(null) }
     if (showReset) {
         ConfirmResetDialog(
             onConfirm = { showReset = false; model.resetApp() },
             onDismiss = { showReset = false },
         )
     }
-    portalPage?.let { (title, path) ->
-        PortalPageDialog(school = school, path = path, title = title) { portalPage = null }
+    portalViewer?.let { (title, path) ->
+        PortalPageDialog(school = school, path = path, title = title) { portalViewer = null }
     }
     ScreenScaffold(title = "More") {
         Column(
@@ -1496,14 +1530,25 @@ fun MoreScreen(model: AppModel, school: School) {
                     Text("On the portal", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Pages that only exist on the school's site, opened with your " +
-                            "session. Forms and documents work as they do there.",
+                        "The school's own pages, with your session. Absence reports " +
+                            "reach the office exactly like the portal's form.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(8.dp))
-                    portalPages.forEach { (label, path) ->
-                        TextButton(onClick = { portalPage = label to path }) {
+                    nativePortalPages.forEach { (label, path) ->
+                        TextButton(onClick = { model.openPortalPage(AppModel.PortalPage.Tables(label, path)) }) {
+                            Text(label)
+                        }
+                    }
+                    Text(
+                        "Interactive pages, in the portal's own view:",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    viewerPortalPages.forEach { (label, path) ->
+                        TextButton(onClick = { portalViewer = label to path }) {
                             Text(label)
                         }
                     }
@@ -1551,18 +1596,20 @@ fun providerLabel(type: ProviderType): String = when (type) {
     ProviderType.PORTAL_ONLY -> "Portal link only"
 }
 
-/** Portal pages without a native screen; opened in the platform's own view. */
-private val portalPages = listOf(
-    "Report an absence" to "/absence_report",
+/** Portal pages with native screens: tables, documents and the absence form. */
+private val nativePortalPages = listOf(
     "School reports" to "/reports",
     "Caregiver details" to "/caregiver_details",
     "Medical details" to "/medical_details",
-    "Awards" to "/results_awards",
-    "All results" to "/results_all",
     "Groups" to "/groups",
     "Financial" to "/financial",
+    "Awards" to "/results_awards",
+)
+
+/** Interactive beta and account-security pages: the portal's own UI is safer. */
+private val viewerPortalPages = listOf(
     "Careers and pathways" to "/careers_pathways",
-    "Course selection" to "/courseselection",
+    "Course selection (beta)" to "/courseselection",
     "Change portal password" to "/details/change_password",
     "Data sharing" to "/details/data_sharing",
 )
@@ -1655,6 +1702,259 @@ private fun attendanceColor(code: String): Color = when (code.uppercase()) {
     "L" -> MaterialTheme.colorScheme.tertiary
     "U", "X" -> MaterialTheme.colorScheme.error
     else -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+// ---- portal pages, rendered natively ----------------------------------------
+
+/**
+ * A portal page (reports, finances, medical and caregiver details, groups, awards)
+ * rendered from its generic blocks: headings, text, tables and links, in document
+ * order. Report downloads fetch with the session and open in the platform viewer.
+ */
+@Composable
+fun PortalPageScreen(model: AppModel) {
+    val page = model.portalPage
+    if (page !is AppModel.PortalPage.Tables) return
+    BackPressHandler(enabled = true) { model.closePortalPage() }
+    ScreenScaffold(
+        title = page.title,
+        actions = {
+            IconButton(onClick = { model.closePortalPage() }) {
+                Icon(Icons.Default.Close, contentDescription = "Close ${page.title}")
+            }
+        },
+    ) {
+        when (model.portalBlocksState) {
+            LoadState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            else -> {
+                val error = (model.portalBlocksState as? LoadState.Error)?.message
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                ) {
+                    error?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (model.portalBlocks.isEmpty() && error == null) {
+                        Text(
+                            "Nothing on this page.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    // Report titles sit in a text block right before their Download link.
+                    var lastText = ""
+                    model.portalBlocks.forEach { block ->
+                        when (block) {
+                            is PortalBlock.Heading -> {
+                                Spacer(Modifier.height(16.dp))
+                                Text(block.text, style = MaterialTheme.typography.titleMedium)
+                                lastText = block.text
+                            }
+                            is PortalBlock.Text -> {
+                                Spacer(Modifier.height(6.dp))
+                                Text(block.text, style = MaterialTheme.typography.bodyMedium)
+                                lastText = block.text
+                            }
+                            is PortalBlock.Link -> {
+                                val name = if (lastText.isNotBlank() && !lastText.equals("download", true)) {
+                                    lastText
+                                } else {
+                                    "document"
+                                }
+                                TextButton(
+                                    onClick = { model.downloadDocument(block.href, name) },
+                                    enabled = model.openingDocument == null,
+                                ) {
+                                    if (model.openingDocument == block.href) {
+                                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        Spacer(Modifier.width(8.dp))
+                                    }
+                                    Text(if (block.text.equals("download", true)) "Download" else block.text)
+                                }
+                            }
+                            is PortalBlock.Table -> PortalTableCard(model, block)
+                        }
+                    }
+                    Spacer(Modifier.height(24.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PortalTableCard(model: AppModel, table: PortalBlock.Table) {
+    PanelCard(Modifier.padding(vertical = 8.dp)) {
+        Column(Modifier.padding(12.dp)) {
+            if (table.headers.any { it.isNotBlank() }) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                    table.headers.forEach { h ->
+                        Text(
+                            h,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+            table.rows.forEachIndexed { index, row ->
+                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                    row.forEach { cell ->
+                        val modifier = if (row.size > 1) Modifier.weight(1f) else Modifier.fillMaxWidth()
+                        val href = cell.href
+                        if (href != null) {
+                            TextButton(
+                                onClick = { model.downloadDocument(href, cell.text) },
+                                enabled = model.openingDocument == null,
+                            ) { Text(cell.text.ifEmpty { "Open" }) }
+                        } else {
+                            Text(cell.text, style = MaterialTheme.typography.bodySmall, modifier = modifier)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The portal's absence-reporting form, native: same fields, same submission. */
+@Composable
+fun AbsenceReportScreen(model: AppModel) {
+    BackPressHandler(enabled = true) { model.closePortalPage() }
+    ScreenScaffold(
+        title = "Report an absence",
+        actions = {
+            IconButton(onClick = { model.closePortalPage() }) {
+                Icon(Icons.Default.Close, contentDescription = "Close absence report")
+            }
+        },
+    ) {
+        when (model.absenceState) {
+            LoadState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            else -> {
+                val error = (model.absenceState as? LoadState.Error)?.message
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                ) {
+                    error?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    val form = model.absenceForm
+                    if (model.absenceSubmitState == LoadState.Ready) {
+                        PanelCard(fill = MaterialTheme.colorScheme.primaryContainer) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text("Absence reported.", style = MaterialTheme.typography.titleMedium)
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    "The school office received the same report the portal sends.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Button(onClick = { model.closePortalPage() }) { Text("Done") }
+                    } else if (form != null) {
+                        AbsenceFormUi(form, model)
+                    } else if (error == null) {
+                        Text(
+                            "The absence form could not be read. Report the absence on the portal instead.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AbsenceFormUi(form: AbsenceForm, model: AppModel) {
+    var day by remember(form) { mutableStateOf(form.defaultDay ?: form.days.firstOrNull()?.first ?: "today") }
+    var type by remember(form) { mutableStateOf(form.types.firstOrNull()?.value ?: "") }
+    var reason by remember(form) { mutableStateOf("") }
+    var name by remember(form) { mutableStateOf(model.activeAccount?.name ?: "") }
+
+    Column {
+        Text("This absence is for:", style = MaterialTheme.typography.labelLarge)
+        Row(Modifier.fillMaxWidth()) {
+            form.days.forEach { (value, label) ->
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = day == value, onClick = { day = value })
+                    Text(label, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("Absence type", style = MaterialTheme.typography.labelLarge)
+        form.types.forEach { option ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = type == option.value, onClick = { type = option.value })
+                Column {
+                    Text(option.label, style = MaterialTheme.typography.bodyMedium)
+                    if (type == option.value && option.helper.isNotBlank()) {
+                        Text(
+                            option.helper,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = reason,
+            onValueChange = { reason = it },
+            label = { Text("Absence message") },
+            minLines = 3,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("Your name (caregiver)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(16.dp))
+        val busy = model.absenceSubmitState == LoadState.Loading
+        Button(
+            onClick = { model.submitAbsence(day, type, reason, name) },
+            enabled = !busy && type.isNotEmpty() && reason.isNotBlank() && name.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            if (busy) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            } else {
+                Text("Submit absence")
+            }
+        }
+        (model.absenceSubmitState as? LoadState.Error)?.let { err ->
+            Spacer(Modifier.height(8.dp))
+            Text(err.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+        Spacer(Modifier.height(24.dp))
+    }
 }
 
 /** Shown next to session-expired errors: recover in place, no trip to the More tab. */

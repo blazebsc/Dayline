@@ -2,13 +2,21 @@ package org.eu.blake7.dayline.core.provider.kiwi
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.cookie
+import io.ktor.client.request.forms.MultiPartFormDataContent
+import io.ktor.client.request.forms.formData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
+import org.eu.blake7.dayline.core.model.AbsenceForm
 import org.eu.blake7.dayline.core.model.CalendarMonth
 import org.eu.blake7.dayline.core.model.CookieSession
 import org.eu.blake7.dayline.core.model.NceaResultSection
 import org.eu.blake7.dayline.core.model.NceaYearSummary
+import org.eu.blake7.dayline.core.model.PortalBlock
+import org.eu.blake7.dayline.core.model.PortalCell
 import org.eu.blake7.dayline.core.model.School
 import org.eu.blake7.dayline.core.model.TimetableWeek
 
@@ -75,6 +83,56 @@ class KiwiSessionClient(private val http: HttpClient) {
     suspend fun studentDetails(school: School, session: CookieSession): List<Pair<String, String>> =
         parseStudentDetails(fetch(school, session, school.portalUrl.trimEnd('/') + "/student_details"))
 
+    /** Any portal page as ordered native blocks (headings, text, tables, links). */
+    suspend fun portalBlocks(school: School, session: CookieSession, path: String): List<PortalBlock> =
+        resolveLinks(parsePortalBlocks(fetch(school, session, school.portalUrl.trimEnd('/') + path)), school.portalUrl)
+
+    /** The absence-reporting form, captured fresh before every submission. */
+    suspend fun absenceForm(school: School, session: CookieSession): AbsenceForm =
+        parseAbsenceForm(fetch(school, session, school.portalUrl.trimEnd('/') + "/absence_report"))
+            ?: throw SessionExpiredException("Could not read the absence form")
+
+    /**
+     * Submit the absence report with the exact fields the captured form carried
+     * (multipart, as the portal's form declares). True when the portal's response
+     * no longer contains the form, i.e. it accepted the report.
+     */
+    suspend fun submitAbsence(
+        school: School,
+        session: CookieSession,
+        form: AbsenceForm,
+        day: String,
+        type: String,
+        reason: String,
+        name: String,
+    ): Boolean {
+        val response = http.post(form.action) {
+            session.cookies.forEach { (n, v) -> cookie(n, v) }
+            header("User-Agent", BROWSER_UA)
+            header("Referer", school.portalUrl.trimEnd('/') + "/")
+            setBody(MultiPartFormDataContent(formData {
+                append(form.csrfName, form.csrfValue)
+                append("absence_day", day)
+                append("absence_type", type)
+                append("absence_reason", reason)
+                append("absence_name", name)
+            }))
+        }
+        val body = response.bodyAsText()
+        return body.contains("alert-success", ignoreCase = true) || !body.contains("absence_reason")
+    }
+
+    /** A portal document (school report PDF) as raw bytes, session included. */
+    suspend fun documentBytes(school: School, session: CookieSession, href: String): ByteArray =
+        http.get(href) {
+            session.cookies.forEach { (n, v) -> cookie(n, v) }
+            header("User-Agent", BROWSER_UA)
+        }.bodyAsBytes()
+
+    /** The full results history (every year, every standard). */
+    suspend fun allResults(school: School, session: CookieSession): List<NceaResultSection> =
+        parseResultsList(fetch(school, session, school.portalUrl.trimEnd('/') + "/results_all"))
+
     private suspend fun fetch(school: School, session: CookieSession, url: String): String {
         val response = http.get(url) {
             session.cookies.forEach { (name, value) -> cookie(name, value) }
@@ -89,6 +147,24 @@ class KiwiSessionClient(private val http: HttpClient) {
         }
         return body
     }
+
+    /** Root-relative links (report downloads) become absolute against the portal. */
+    private fun resolveLinks(blocks: List<PortalBlock>, baseUrl: String): List<PortalBlock> =
+        blocks.map { block ->
+            when (block) {
+                is PortalBlock.Link ->
+                    if (block.href.startsWith("/")) PortalBlock.Link(block.text, baseUrl.trimEnd('/') + block.href) else block
+                is PortalBlock.Table -> PortalBlock.Table(
+                    block.headers,
+                    block.rows.map { row ->
+                        row.map { cell ->
+                            if (cell.href?.startsWith("/") == true) PortalCell(cell.text, baseUrl.trimEnd('/') + cell.href) else cell
+                        }
+                    },
+                )
+                else -> block
+            }
+        }
 
     companion object {
         /** Match the browser the login happened in; some WAFs bind sessions to it. */

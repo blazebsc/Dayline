@@ -5,6 +5,15 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import java.io.File
+
+private lateinit var appContext: android.content.Context
+
+/** Called once from the Application class before anything opens a document. */
+fun initAndroidPlatform(context: android.content.Context) {
+    appContext = context.applicationContext
+}
 
 @Composable
 actual fun rememberOpenUrl(): (String) -> Unit {
@@ -19,4 +28,20 @@ actual fun rememberOpenUrl(): (String) -> Unit {
 @Composable
 actual fun BackPressHandler(enabled: Boolean, onBack: () -> Unit) {
     BackHandler(enabled = enabled, onBack = onBack)
+}
+
+actual fun openDocument(name: String, bytes: ByteArray) {
+    // The bytes came from the portal session; park them in cache and hand a
+    // content URI to whatever PDF viewer the device has.
+    val dir = File(appContext.cacheDir, "documents").apply { mkdirs() }
+    var safe = name.replace(Regex("[^A-Za-z0-9 ._()-]"), "_").trim().ifBlank { "document" }
+    if (!safe.lowercase().endsWith(".pdf")) safe += ".pdf"
+    val file = File(dir, safe)
+    file.writeBytes(bytes)
+    val uri = FileProvider.getUriForFile(appContext, appContext.packageName + ".fileprovider", file)
+    val intent = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(uri, "application/pdf")
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    runCatching { appContext.startActivity(intent) }
+        .onFailure { println("Dayline: no PDF viewer available: $it") }
 }

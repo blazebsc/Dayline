@@ -9,3 +9,10 @@ expect fun rememberOpenUrl(): (String) -> Unit
 /** System back closes a pushed (non-tab) screen. No-op where back means "leave". */
 @Composable
 expect fun BackPressHandler(enabled: Boolean = true, onBack: () -> Unit)
+
+/**
+ * Hand a downloaded school document (a report PDF) to the platform's viewer.
+ * The bytes were fetched with the portal session; write them somewhere the
+ * platform viewer can read and open them.
+ */
+expect fun openDocument(name: String, bytes: ByteArray)

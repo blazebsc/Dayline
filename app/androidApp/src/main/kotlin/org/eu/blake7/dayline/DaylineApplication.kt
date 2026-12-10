@@ -11,5 +11,6 @@ class DaylineApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         initDayline(this)
+        initAndroidPlatform(this)
     }
 }

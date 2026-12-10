@@ -22,7 +22,9 @@ import org.eu.blake7.dayline.core.provider.kiwi.parseAccountName
 import org.eu.blake7.dayline.core.provider.kiwi.parseAmPmMinutes
 import org.eu.blake7.dayline.core.provider.kiwi.parseAttendancePage
 import org.eu.blake7.dayline.core.provider.kiwi.parseCalendarMonth
+import org.eu.blake7.dayline.core.provider.kiwi.parseAbsenceForm
 import org.eu.blake7.dayline.core.provider.kiwi.parseNceaSummary
+import org.eu.blake7.dayline.core.provider.kiwi.parsePortalBlocks
 import org.eu.blake7.dayline.core.provider.kiwi.parseResultsList
 import org.eu.blake7.dayline.core.provider.kiwi.parseStudentDetails
 import org.eu.blake7.dayline.core.provider.kiwi.parseStudents
@@ -222,6 +224,61 @@ class KiwiSessionTest {
         assertEquals(0, summary.unjustified)
         assertEquals(2, summary.marked)
         assertEquals(2, summary.periods)
+    }
+
+    @Test
+    fun absenceFormParsing() {
+        val html = """<html><body><form action="https://freyberg.school.kiwi/absence_report" enctype="multipart/form-data" method="post">
+<input type="hidden" name="sk336875ea58dc9067ed5e854907f5beb7" value="9968b2ab749cceca931f50a592534210">
+<div class="absence-day"><div class="form-label">This absence is for:</div>
+<input type="radio" id="absence_day_yesterday" name="absence_day" value="yesterday">
+<label for="absence_day_yesterday">Yesterday</label>
+<input type="radio" id="absence_day_today" name="absence_day" value="today">
+<label for="absence_day_today">Today</label>
+<input type="radio" id="absence_day_tomorrow" name="absence_day" value="tomorrow" checked="">
+<label for="absence_day_tomorrow">Tomorrow</label></div>
+<select name="absence_type" required="">
+<option></option>
+<option value="L" data-target=".absence-type-response-a">Late</option>
+<option value="M" data-target=".absence-type-response-b">Illness/Medical</option>
+</select>
+<div class="absence-type-response absence-type-response-a"><h5>Late</h5><div>Please state the reason why Blake will be late.</div></div>
+<div class="absence-type-response absence-type-response-b"><h5>Illness/Medical</h5><div>Please state the illness Blake is experiencing.</div></div>
+<textarea name="absence_reason" required=""></textarea>
+<input type="text" name="absence_name" required="">
+</form></body></html>"""
+        val form = parseAbsenceForm(html) ?: fail("form not parsed")
+        assertEquals("https://freyberg.school.kiwi/absence_report", form.action)
+        assertEquals("sk336875ea58dc9067ed5e854907f5beb7", form.csrfName)
+        assertEquals("9968b2ab749cceca931f50a592534210", form.csrfValue)
+        assertEquals("tomorrow", form.defaultDay)
+        assertEquals(listOf("yesterday", "today", "tomorrow"), form.days.map { it.first })
+        assertEquals(2, form.types.size)
+        assertEquals("Late", form.types[0].label)
+        assertEquals("Please state the reason why Blake will be late.", form.types[0].helper)
+        assertEquals("Please state the illness Blake is experiencing.", form.types[1].helper)
+    }
+
+    @Test
+    fun portalBlocksParsing() {
+        val html = """<html><body><main>
+<h2>Required Payments</h2>
+<table><tr><th>Charge</th><th>Amount</th></tr>
+<tr><td>Stationery</td><td>$15.00</td></tr></table>
+<p>A note from the school.</p>
+<div><span>Junior Report 07/12/2026</span><a href="/reports/download/abc.pdf">Download</a></div>
+</main></body></html>"""
+        val blocks = parsePortalBlocks(html)
+        assertTrue(blocks[0] is org.eu.blake7.dayline.core.model.PortalBlock.Heading)
+        val table = blocks[1] as org.eu.blake7.dayline.core.model.PortalBlock.Table
+        assertEquals(listOf("Charge", "Amount"), table.headers)
+        assertEquals("Stationery", table.rows[0][0].text)
+        assertTrue(blocks[2] is org.eu.blake7.dayline.core.model.PortalBlock.Text)
+        // The report title is a span (its own text block); the link follows it.
+        assertTrue(blocks[3] is org.eu.blake7.dayline.core.model.PortalBlock.Text)
+        val link = blocks[4] as org.eu.blake7.dayline.core.model.PortalBlock.Link
+        assertEquals("Download", link.text)
+        assertEquals("/reports/download/abc.pdf", link.href)
     }
 
     @Test
