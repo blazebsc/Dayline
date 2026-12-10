@@ -1,4 +1,3 @@
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -10,13 +9,6 @@ plugins {
 kotlin {
     // JVM target exists for host-side unit tests.
     jvm()
-    js {
-        browser()
-    }
-    @OptIn(ExperimentalWasmDsl::class)
-    wasmJs {
-        browser()
-    }
     android {
         namespace = "org.eu.blake7.dayline.core"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -41,11 +33,6 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.ktor.clientAndroid)
-        }
-        jsMain.dependencies {
-            implementation(libs.ktor.clientJs)
-        }
-        wasmJsMain.dependencies {
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

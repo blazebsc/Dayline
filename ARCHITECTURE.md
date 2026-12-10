@@ -2,19 +2,20 @@
 
 ## 1. Stack decision
 
-Options evaluated for "Android and web, share as much as practical, prefer Kotlin":
+Options evaluated for "Android first, share as much as practical, prefer Kotlin":
 
 | Option | Verdict |
 |--------|---------|
-| **Compose Multiplatform (Kotlin/Wasm)**, one UI for Android and web | **Chosen.** Matches the Kotlin/Gradle-KTS preference; domain code is 100% shared by construction; the repo already had a KMP scaffold; CMP web is production-track in 2026 (Kotlin/Wasm for modern browsers, JS fallback available). |
-| KMP domain plus a separate React/TS web UI | Best raw web polish, but doubles UI work and abandons the Kotlin preference. Revisit only if wasm UI quality blocks a real feature. |
+| **Compose Multiplatform (Kotlin)**, one UI for Android; JVM hosts the tests | **Chosen.** Matches the Kotlin/Gradle-KTS preference; domain code is shared by construction; the repo already had a KMP scaffold. |
+| KMP domain plus a separate React/TS web UI | Best raw web polish, but doubles UI work and abandons the Kotlin preference. |
 | Flutter | Not Kotlin. Rejected by stated preference. |
 | Two fully native apps | No sharing, double maintenance for a solo project. Rejected. |
 
-The UI framework is not forced onto platforms against their grain. Android and web
-share the same Compose UI, which is native-feeling on Android and renders to canvas on
-the web. Platform-only behaviour (back gesture, browser links) stays in the thin
-per-platform entry modules.
+A Kotlin/Wasm web target shipped early on and was removed (December 2026): the school
+server sends no `Access-Control-Allow-Origin`, so the browser could not fetch a single
+byte of school data (see §6), leaving the web build as onboarding chrome with nothing
+to show. Android is the platform for school data; re-adding a target is a small change
+if a future server policy allows it.
 
 Toolchain (already in repo): Kotlin 2.4.21, Compose Multiplatform 1.12.2, AGP 9.5.3,
 Gradle KTS, Ktor 3.6, JDK 21.
@@ -26,13 +27,12 @@ Gradle KTS, Ktor 3.6, JDK 21.
                    public-feed provider, storage, network
 :app:shared        shared Compose UI: theme, shell, navigation, screens
 :app:androidApp    Android entry point (Activity, permissions)
-:app:webApp        Web entry point (Kotlin/Wasm viewport, index.html)
 ```
 
 Deleted from the generated wizard scaffold: `:server` (local-first, no central server
-exists), `:app:desktopApp`, `:app:iosApp` and iOS targets. The spec targets Android
-and web first, and re-adding a target is a one-line change later. JVM targets of
-`:core` and `:app:shared` remain; they are what host-side unit tests run on.
+exists), `:app:desktopApp`, `:app:iosApp`, the iOS targets, and (December 2026) the
+`:app:webApp` Wasm/JS entry point. JVM targets of `:core` and `:app:shared` remain;
+they are what host-side unit tests run on.
 
 Dependency direction: entry points, then app:shared, then core. Core knows nothing
 about Compose.
@@ -161,13 +161,11 @@ what the school supports. No fake integration anywhere.
    a school.kiwi redesign could break parsers. Parsed defensively, failures degrade to
    cached or empty states.
 2. **The login is Turnstile-gated**, so authenticated data needs a WebView or Custom
-   Tab login on Android (and later iOS). The web build cannot replay another origin's
-   cookies and the portal's CSP forbids framing.
-3. **CORS blocks every school fetch on the web** (verified December 2026): the school
-   server sends no `Access-Control-Allow-Origin`, so from any other origin — including
-   the wasm app — even the public RSS feed is browser-blocked. The web target is
-   therefore onboarding, manual tasks, export/import and a portal link; it never
-   fetches school data. Android is the platform for school data.
+   Tab login on Android (and later iOS). The portal's CSP forbids framing.
+3. **CORS blocks every school fetch from a browser** (verified December 2026): the
+   school server sends no `Access-Control-Allow-Origin`, so no web page — including
+   the former wasm app — could fetch even the public RSS feed. This is why the web
+   target was removed; Android is the platform for school data.
 4. **KAMAR WS is opt-in per school** for schools on classic hosting. An admin must
    enable it and can restrict it by user level.
 5. **Header gating.** Classic WS may reject requests without official-app headers; the

@@ -14,7 +14,7 @@ integration lives behind a provider interface.
 | Platform | Priority | Notes |
 |----------|----------|-------|
 | Android  | 1        | Primary daily-driver target |
-| Web      | 1        | Shared UI via Compose Multiplatform (Kotlin/Wasm) |
+| Web      | removed  | Dropped December 2026: the portal serves no CORS headers, so a browser could fetch nothing |
 | iOS      | later    | Shared code already multiplatform; defer UI |
 | Desktop  | later    | Free bonus of the shared codebase, not a goal |
 

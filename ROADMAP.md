@@ -1,6 +1,6 @@
 # Dayline Roadmap
 
-Phases are vertical slices. Each ends with something runnable on Android and web.
+Phases are vertical slices. Each ends with something runnable on Android.
 "Do not implement fake integrations" applies throughout: a phase only ships what a
 real school exposes.
 
