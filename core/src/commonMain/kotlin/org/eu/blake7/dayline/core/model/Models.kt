@@ -236,3 +236,26 @@ data class AbsenceTypeOption(
     /** The per-type instruction shown under the type selector on the portal. */
     val helper: String = "",
 )
+
+/** How the app picks its light/dark palette. */
+@Serializable
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+/**
+ * User choices, kept in the ordinary KV store so they ride along in export
+ * bundles (unlike credentials, which never leave the secure store). Enum names
+ * are stored verbatim; readers tolerate unknown values by falling back.
+ */
+@Serializable
+data class AppSettings(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /** Follow the wallpaper palette on Android 12+; off uses the baseline above. */
+    val dynamicColor: Boolean = true,
+    /** Screen.Screen name the shell opens on after boot. */
+    val startScreen: String = "Dashboard",
+    /** The reminder worker's digest notifications (session keep-alive always runs). */
+    val remindersEnabled: Boolean = true,
+    val showTasksCard: Boolean = true,
+    val showNoticesCard: Boolean = true,
+    val showPortalCard: Boolean = true,
+)

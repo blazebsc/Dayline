@@ -56,7 +56,9 @@ public notices feed and shows real notices. Schools can be switched or reset lat
   platforms. Secrets never leave the secure store, so they are structurally excluded
 
 ## Phase 5: Polish and release
-- Design pass (typography, spacing, empty and error states), accessibility audit
+- Design pass (typography, spacing, empty and error states), accessibility audit;
+  settings screen shipped: theme mode, wallpaper colors, startup screen, dashboard
+  cards, reminder toggle (all persisted, exported with the data bundle)
 - Optional school directory (static JSON, non-blocking)
 - Open-source packaging: CI builds (done: GitHub Actions runs core tests and the
   Android debug build) and signed release builds (done: local keystore wired via

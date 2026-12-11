@@ -2,6 +2,7 @@ package org.eu.blake7.dayline.core.storage
 
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.Json
+import org.eu.blake7.dayline.core.model.AppSettings
 import org.eu.blake7.dayline.core.model.CookieSession
 import org.eu.blake7.dayline.core.model.Credentials
 import org.eu.blake7.dayline.core.model.Notice
@@ -37,6 +38,15 @@ class SchoolStore(
 
     fun saveProfile(profile: UserProfile) =
         settings.put(KEY_PROFILE, json.encodeToString(profile))
+
+    // ---- app settings (theme, start screen, dashboard cards) -------------------
+
+    fun loadSettings(): AppSettings =
+        settings.get(KEY_SETTINGS)
+            ?.let { runCatching { json.decodeFromString<AppSettings>(it) }.getOrNull() }
+            ?: AppSettings()
+
+    fun saveSettings(value: AppSettings) = settings.put(KEY_SETTINGS, json.encodeToString(value))
 
     // ---- credentials (secure) ------------------------------------------------
 
@@ -176,6 +186,7 @@ class SchoolStore(
 
         const val KEY_SCHOOL = "school"
         const val KEY_PROFILE = "profile"
+        const val KEY_SETTINGS = "settings"
         const val KEY_CREDENTIALS = "credentials:"
         const val KEY_PORTAL_SESSION = "portalsession:"
         const val KEY_PORTAL_ACCOUNTS = "portalaccounts:"

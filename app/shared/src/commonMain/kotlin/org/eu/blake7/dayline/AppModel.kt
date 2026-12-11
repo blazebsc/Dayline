@@ -12,6 +12,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import org.eu.blake7.dayline.core.model.AbsenceForm
+import org.eu.blake7.dayline.core.model.AppSettings
 import org.eu.blake7.dayline.core.model.AttendanceSummary
 import org.eu.blake7.dayline.core.model.CalendarEvent
 import org.eu.blake7.dayline.core.model.CalendarMonth
@@ -41,7 +42,7 @@ import org.eu.blake7.dayline.core.storage.SchoolStore
 import org.eu.blake7.dayline.core.storage.createKVStore
 import org.eu.blake7.dayline.core.storage.createSecureStore
 
-/** Top-level tabs of the app shell, plus [Tasks] and [Results] pushed from cards. */
+/** Top-level tabs of the app shell, plus [Tasks], [Results] and [Settings] pushed from cards. */
 enum class Screen(val label: String) {
     Dashboard("Today"),
     Timetable("Timetable"),
@@ -50,6 +51,7 @@ enum class Screen(val label: String) {
     More("More"),
     Tasks("Tasks"),
     Results("Results"),
+    Settings("Settings"),
 }
 
 enum class OnboardingStep { EnterSchool, Account, Done }
@@ -91,6 +93,15 @@ class AppModel {
     // ---- persistent app state -------------------------------------------------
     var school by mutableStateOf<School?>(null)
         private set
+
+    /** User choices: theme, wallpaper color, start screen, dashboard, reminders. */
+    var settings by mutableStateOf(AppSettings())
+        private set
+
+    fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        settings = transform(settings)
+        store.saveSettings(settings)
+    }
 
     // ---- navigation -----------------------------------------------------------
     var screen by mutableStateOf(Screen.Dashboard)
@@ -354,6 +365,7 @@ class AppModel {
         val s = store.loadSchool()
         school = s
         tasks = store.loadTasks()
+        settings = store.loadSettings()
         noticeHistory = s?.let { store.cachedNotices(it.id) } ?: emptyList()
         noticeQuery = ""
         latestNotices = emptyList()
@@ -364,6 +376,7 @@ class AppModel {
             screen = Screen.Dashboard
         } else {
             onboardingStep = OnboardingStep.Done
+            screen = startScreenOrDefault(settings.startScreen)
             restoreSession()
         }
         return null
@@ -375,12 +388,20 @@ class AppModel {
         val s = store.loadSchool()
         school = s
         tasks = store.loadTasks()
+        settings = store.loadSettings()
         if (s != null) {
             onboardingStep = OnboardingStep.Done
             noticeHistory = store.cachedNotices(s.id)
+            screen = startScreenOrDefault(settings.startScreen)
             restoreSession()
         }
     }
+
+    /** The saved start screen if it is still a real tab, else the dashboard. */
+    private fun startScreenOrDefault(name: String): Screen =
+        Screen.entries.firstOrNull { it.name == name && it !in pushedScreens } ?: Screen.Dashboard
+
+    private val pushedScreens = setOf(Screen.Tasks, Screen.Results, Screen.Settings)
 
     private fun restoreSession() {
         scope.launch {
@@ -933,6 +954,7 @@ class AppModel {
             signInState = SignInState.Idle
             onboardingStep = OnboardingStep.EnterSchool
             screen = Screen.Dashboard
+            settings = AppSettings()
         }
     }
 }

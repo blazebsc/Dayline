@@ -11,8 +11,10 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,7 +31,10 @@ fun App() {
     val model = remember { AppModel() }
     LaunchedEffect(Unit) { model.boot() }
 
-    DaylineTheme {
+    DaylineTheme(
+        themeMode = model.settings.themeMode,
+        useDynamicColor = model.settings.dynamicColor,
+    ) {
         val school = model.school
         if (model.onboardingStep == OnboardingStep.Done && school != null) {
             Shell(model, school)
@@ -71,6 +76,8 @@ private fun Shell(model: AppModel, school: School) {
     BackPressHandler(enabled = model.screen != Screen.More && !tabs.any { it.screen == model.screen }) {
         model.go(Screen.Dashboard)
     }
+    // One window background for the whole shell, so the palette reads as a surface.
+    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().padding(bottom = if (model.portalPage == null) 88.dp else 0.dp)) {
             ScreenContent(model, school)
@@ -90,6 +97,7 @@ private fun Shell(model: AppModel, school: School) {
             }
         }
     }
+    }
 }
 
 @Composable
@@ -106,6 +114,7 @@ private fun ScreenContent(model: AppModel, school: School) {
                 Screen.More -> MoreScreen(model, school)
                 Screen.Tasks -> TasksScreen(model)
                 Screen.Results -> ResultsScreen(model)
+                Screen.Settings -> SettingsScreen(model)
             }
         }
     }

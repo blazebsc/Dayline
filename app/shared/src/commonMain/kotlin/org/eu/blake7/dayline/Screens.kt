@@ -1,6 +1,7 @@
 package org.eu.blake7.dayline
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -43,10 +46,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -83,6 +88,7 @@ import org.eu.blake7.dayline.core.model.PortalBlock
 import org.eu.blake7.dayline.core.model.ProviderType
 import org.eu.blake7.dayline.core.model.School
 import org.eu.blake7.dayline.core.model.Task
+import org.eu.blake7.dayline.core.model.ThemeMode
 import org.eu.blake7.dayline.core.model.TimetableSlot
 
 /**
@@ -103,12 +109,18 @@ fun DashboardScreen(model: AppModel, school: School) {
             DashboardHeader(model, school)
             Spacer(Modifier.height(20.dp))
             NextUpCard(model)
-            Spacer(Modifier.height(16.dp))
-            TasksSummaryCard(model)
-            Spacer(Modifier.height(16.dp))
-            NoticesSummaryCard(model)
-            Spacer(Modifier.height(16.dp))
-            PortalCard(school)
+            if (model.settings.showTasksCard) {
+                Spacer(Modifier.height(16.dp))
+                TasksSummaryCard(model)
+            }
+            if (model.settings.showNoticesCard) {
+                Spacer(Modifier.height(16.dp))
+                NoticesSummaryCard(model)
+            }
+            if (model.settings.showPortalCard) {
+                Spacer(Modifier.height(16.dp))
+                PortalCard(school)
+            }
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -960,7 +972,7 @@ private fun WeekHeader(model: AppModel, weekNumber: Int?, prev: Int?, next: Int?
 @Composable
 private fun DayCard(day: org.eu.blake7.dayline.core.model.TimetableDay) {
     val today: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
-    PanelCard {
+    PanelCard(fill = if (day.date == today) MaterialTheme.colorScheme.primaryContainer else null) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(day.dayName, style = MaterialTheme.typography.titleMedium)
@@ -1146,6 +1158,9 @@ fun NoticesScreen(model: AppModel, school: School) {
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     placeholder = { Text("Search your notice history") },
+                    leadingIcon = {
+                        Icon(Icons.Default.Search, contentDescription = "Search notices")
+                    },
                     singleLine = true,
                 )
             }
@@ -1491,6 +1506,12 @@ fun MoreScreen(model: AppModel, school: School) {
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
+                            if (year.totalAttempted > 0) {
+                                LinearProgressIndicator(
+                                    progress = { year.totalCredits.toFloat() / year.totalAttempted },
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -1498,6 +1519,36 @@ fun MoreScreen(model: AppModel, school: School) {
             }
 
             DataCard(model)
+            Spacer(Modifier.height(16.dp))
+
+            PanelCard(onClick = { model.go(Screen.Settings) }) {
+                Row(
+                    Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Default.Settings,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Settings", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "${themeModeLabel(model.settings.themeMode)} · starts on " +
+                                (Screen.entries.firstOrNull { it.name == model.settings.startScreen }
+                                    ?: Screen.Dashboard).label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(
+                        Icons.Default.KeyboardArrowRight,
+                        contentDescription = "Open settings",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             Spacer(Modifier.height(16.dp))
 
             if (model.studentDetails.isNotEmpty()) {
@@ -1537,20 +1588,18 @@ fun MoreScreen(model: AppModel, school: School) {
                     )
                     Spacer(Modifier.height(8.dp))
                     nativePortalPages.forEach { (label, path) ->
-                        TextButton(onClick = { model.openPortalPage(AppModel.PortalPage.Tables(label, path)) }) {
-                            Text(label)
+                        PortalLinkRow(label) {
+                            model.openPortalPage(AppModel.PortalPage.Tables(label, path))
                         }
                     }
                     Text(
                         "Interactive pages, in the portal's own view:",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
+                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                     )
                     viewerPortalPages.forEach { (label, path) ->
-                        TextButton(onClick = { portalViewer = label to path }) {
-                            Text(label)
-                        }
+                        PortalLinkRow(label) { portalViewer = label to path }
                     }
                 }
             }
@@ -1582,6 +1631,179 @@ fun MoreScreen(model: AppModel, school: School) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+// ---- settings ------------------------------------------------------------------
+
+private fun themeModeLabel(mode: ThemeMode): String = when (mode) {
+    ThemeMode.SYSTEM -> "System theme"
+    ThemeMode.LIGHT -> "Light theme"
+    ThemeMode.DARK -> "Dark theme"
+}
+
+/** A full-width tappable row for portal destinations: label, stretch, chevron. */
+@Composable
+private fun PortalLinkRow(label: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Icon(
+            Icons.Default.KeyboardArrowRight,
+            contentDescription = "Open $label",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun SettingsSection(title: String, content: @Composable () -> Unit) {
+    Text(
+        title,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+    )
+    PanelCard {
+        Column(Modifier.padding(8.dp)) { content() }
+    }
+}
+
+@Composable
+private fun SettingsRadioRow(
+    label: String,
+    selected: Boolean,
+    description: String? = null,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Spacer(Modifier.width(4.dp))
+        Column {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            if (description != null) {
+                Text(
+                    description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    label: String,
+    description: String? = null,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            if (description != null) {
+                Text(
+                    description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** User choices: appearance, startup, dashboard cards and reminders. */
+@Composable
+fun SettingsScreen(model: AppModel) {
+    BackPressHandler(enabled = true) { model.go(Screen.More) }
+    val settings = model.settings
+    ScreenScaffold(title = "Settings") {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, top = 8.dp, end = 16.dp),
+        ) {
+            SettingsSection("Appearance") {
+                ThemeMode.entries.forEach { mode ->
+                    SettingsRadioRow(
+                        label = themeModeLabel(mode),
+                        description = when (mode) {
+                            ThemeMode.SYSTEM -> "Follows your device light or dark setting"
+                            ThemeMode.LIGHT -> "Always light"
+                            ThemeMode.DARK -> "Always dark"
+                        },
+                        selected = settings.themeMode == mode,
+                    ) { model.updateSettings { it.copy(themeMode = mode) } }
+                }
+                SettingsSwitchRow(
+                    label = "Wallpaper colors",
+                    description = "Use your device wallpaper palette (Android 12+)",
+                    checked = settings.dynamicColor,
+                ) { on -> model.updateSettings { it.copy(dynamicColor = on) } }
+            }
+            Spacer(Modifier.height(16.dp))
+
+            SettingsSection("Startup") {
+                Text(
+                    "Open on",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 4.dp),
+                )
+                listOf(Screen.Dashboard, Screen.Timetable, Screen.Calendar, Screen.Notices, Screen.More)
+                    .forEach { screen ->
+                        SettingsRadioRow(
+                            label = screen.label,
+                            selected = settings.startScreen == screen.name,
+                        ) { model.updateSettings { it.copy(startScreen = screen.name) } }
+                    }
+            }
+            Spacer(Modifier.height(16.dp))
+
+            SettingsSection("Dashboard") {
+                SettingsSwitchRow(
+                    label = "Tasks card",
+                    checked = settings.showTasksCard,
+                ) { on -> model.updateSettings { it.copy(showTasksCard = on) } }
+                SettingsSwitchRow(
+                    label = "Notices card",
+                    checked = settings.showNoticesCard,
+                ) { on -> model.updateSettings { it.copy(showNoticesCard = on) } }
+                SettingsSwitchRow(
+                    label = "Portal access card",
+                    checked = settings.showPortalCard,
+                ) { on -> model.updateSettings { it.copy(showPortalCard = on) } }
+            }
+            Spacer(Modifier.height(16.dp))
+
+            SettingsSection("Reminders") {
+                SettingsSwitchRow(
+                    label = "Reminder notifications",
+                    description = "Tasks due today and your next class, checked in the background",
+                    checked = settings.remindersEnabled,
+                ) { on -> model.updateSettings { it.copy(remindersEnabled = on) } }
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -1643,18 +1865,21 @@ fun ScreenScaffold(
     content: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            Spacer(Modifier.weight(1f))
-            actions()
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                Spacer(Modifier.weight(1f))
+                actions()
+            }
+            HorizontalDivider()
         }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
@@ -1975,7 +2200,15 @@ fun EmptyState(
         Modifier.padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        icon()
+        // The icon sits in a tonal chip so every empty state reads the same way.
+        Box(
+            Modifier
+                .size(56.dp)
+                .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            icon()
+        }
         Spacer(Modifier.height(16.dp))
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))

@@ -9,6 +9,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import org.eu.blake7.dayline.core.model.ThemeMode
 
 /**
  * Standard Material 3. On Android 12+ the palette follows the user's wallpaper
@@ -83,10 +84,16 @@ private val DarkColors = darkColorScheme(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DaylineTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    useDynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val scheme: ColorScheme = dynamicColorScheme(darkTheme)
+    val darkTheme = when (themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+    val scheme: ColorScheme = (if (useDynamicColor) dynamicColorScheme(darkTheme) else null)
         ?: if (darkTheme) DarkColors else LightColors
     MaterialExpressiveTheme(
         colorScheme = scheme,

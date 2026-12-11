@@ -50,6 +50,9 @@ class RemindersWorker(context: Context, params: WorkerParameters) :
         ) {
             return Result.success() // notifications declined; stay quiet
         }
+        if (!store.loadSettings().remindersEnabled) {
+            return Result.success() // user turned reminders off in Settings; keep-alive above still ran
+        }
         val school = store.loadSchool() ?: return Result.success()
         val summary = buildSummary(
             tasks = store.loadTasks(),
