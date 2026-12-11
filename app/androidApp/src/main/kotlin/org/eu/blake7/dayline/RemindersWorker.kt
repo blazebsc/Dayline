@@ -24,6 +24,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import org.eu.blake7.dayline.core.model.ProviderType
+import org.eu.blake7.dayline.core.model.nextClassSlot
 import org.eu.blake7.dayline.core.model.PortalAccountList
 import org.eu.blake7.dayline.core.model.Task
 import org.eu.blake7.dayline.core.model.TimetableWeek
@@ -197,7 +198,7 @@ class RemindersWorker(context: Context, params: WorkerParameters) :
             )
             val zone = TimeZone.currentSystemDefault()
             val now = Clock.System.now().toLocalDateTime(zone)
-            val next = findNextSlot(week, today, now.hour * 60 + now.minute) ?: run {
+            val next = nextClassSlot(week, today, now.hour * 60 + now.minute) ?: run {
                 manager.cancel(pending)
                 return
             }
@@ -227,24 +228,5 @@ class RemindersWorker(context: Context, params: WorkerParameters) :
             manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, freshPending)
         }
 
-        /** First slot starting after now, scanning today then the week's later days. */
-        private fun findNextSlot(
-            week: TimetableWeek?,
-            today: LocalDate,
-            nowMinutes: Int,
-        ): Pair<LocalDate, org.eu.blake7.dayline.core.model.TimetableSlot>? {
-            val days = week?.days?.sortedBy { it.date } ?: return null
-            for (day in days) {
-                if (day.date < today) continue
-                val slots = day.slots.sortedBy { minutesOf(it.startTime) }
-                val slot = if (day.date == today) {
-                    slots.firstOrNull { minutesOf(it.startTime) > nowMinutes }
-                } else {
-                    slots.firstOrNull()
-                }
-                if (slot != null) return day.date to slot
-            }
-            return null
-        }
     }
 }

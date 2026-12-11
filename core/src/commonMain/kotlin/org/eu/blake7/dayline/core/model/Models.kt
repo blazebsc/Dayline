@@ -326,3 +326,35 @@ data class PortalFormPage(
  */
 fun nextSchoolDay(days: List<TimetableDay>, today: LocalDate): TimetableDay? =
     days.filter { it.date > today && it.slots.isNotEmpty() }.minByOrNull { it.date }
+
+/**
+ * The next class slot at or after [nowMinutes] (minutes since midnight on
+ * [today]): today's remaining slots first, then later days in order. Slots with
+ * unparsable start times sort last within their day. Null when the week holds
+ * nothing upcoming. Pure, so the reminder scheduler and the tests share it.
+ */
+fun nextClassSlot(
+    week: TimetableWeek?,
+    today: LocalDate,
+    nowMinutes: Int,
+): Pair<LocalDate, TimetableSlot>? {
+    fun minutesOf(hhmm: String?): Int {
+        if (hhmm == null) return Int.MAX_VALUE
+        val parts = hhmm.split(":")
+        val h = parts.getOrNull(0)?.toIntOrNull() ?: return Int.MAX_VALUE
+        val m = parts.getOrNull(1)?.toIntOrNull() ?: return Int.MAX_VALUE
+        return h * 60 + m
+    }
+    val days = week?.days?.sortedBy { it.date } ?: return null
+    for (day in days) {
+        if (day.date < today) continue
+        val slots = day.slots.sortedBy { minutesOf(it.startTime) }
+        val slot = if (day.date == today) {
+            slots.firstOrNull { minutesOf(it.startTime) > nowMinutes }
+        } else {
+            slots.firstOrNull()
+        }
+        if (slot != null) return day.date to slot
+    }
+    return null
+}

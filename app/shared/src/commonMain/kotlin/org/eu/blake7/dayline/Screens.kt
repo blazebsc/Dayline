@@ -1738,6 +1738,7 @@ private fun SettingsSwitchRow(
     Row(
         Modifier
             .fillMaxWidth()
+            .clickable { onChange(!checked) }
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

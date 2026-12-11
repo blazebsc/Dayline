@@ -1,5 +1,9 @@
 # Dayline
 
+[![Build](https://github.com/blazebsc/Dayline/actions/workflows/build.yml/badge.svg)](https://github.com/blazebsc/Dayline/actions/workflows/build.yml)
+[![Latest release](https://img.shields.io/github/v/release/blazebsc/Dayline)](https://github.com/blazebsc/Dayline/releases/latest)
+[![Licence: MIT](https://img.shields.io/badge/Licence-MIT-blue.svg)](LICENSE)
+
 An independent, open-source frontend for school portals, starting with KAMAR and
 `school.kiwi` schools. Local-first, no accounts, no analytics.
 

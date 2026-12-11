@@ -17,7 +17,9 @@ import org.eu.blake7.dayline.core.model.School
 import org.eu.blake7.dayline.core.model.Student
 import org.eu.blake7.dayline.core.model.TimetableDay
 import org.eu.blake7.dayline.core.model.TimetableSlot
+import org.eu.blake7.dayline.core.model.TimetableWeek
 import org.eu.blake7.dayline.core.model.julopLabel
+import org.eu.blake7.dayline.core.model.nextClassSlot
 import org.eu.blake7.dayline.core.model.nextSchoolDay
 import org.eu.blake7.dayline.core.provider.kiwi.KiwiSessionClient
 import org.eu.blake7.dayline.core.provider.kiwi.SessionExpiredException
@@ -386,6 +388,30 @@ class KiwiSessionTest {
         assertEquals("2026-12-14", nextSchoolDay(days, LocalDate.parse("2026-12-11"))?.date?.toString())
         assertNull(nextSchoolDay(days, LocalDate.parse("2026-12-14")))
         assertNull(nextSchoolDay(emptyList(), LocalDate.parse("2026-12-11")))
+    }
+
+    @Test
+    fun nextClassSlotFindsUpcoming() {
+        fun slot(date: String, time: String, subject: String) =
+            TimetableSlot(date = LocalDate.parse(date), period = "", subject = subject, startTime = time)
+        fun day(date: String, vararg slots: TimetableSlot) =
+            TimetableDay(date = LocalDate.parse(date), dayName = date, slots = slots.toList())
+        val week = TimetableWeek(
+            days = listOf(
+                day("2026-12-11", slot("2026-12-11", "08:45", "Past"), slot("2026-12-11", "15:00", "TodayLater")),
+                day("2026-12-14", slot("2026-12-14", "09:00", "MondayFirst")),
+            ),
+        )
+        // 10:00 today: today's later class wins over Monday.
+        val morning = nextClassSlot(week, LocalDate.parse("2026-12-11"), 10 * 60)
+        assertEquals("TodayLater", morning?.second?.subject)
+        // 16:00 today: Monday's first class is next.
+        val evening = nextClassSlot(week, LocalDate.parse("2026-12-11"), 16 * 60)
+        assertEquals("MondayFirst", evening?.second?.subject)
+        assertEquals("2026-12-14", evening?.first?.toString())
+        // Past everything: nothing.
+        assertNull(nextClassSlot(week, LocalDate.parse("2026-12-14"), 23 * 60))
+        assertNull(nextClassSlot(null, LocalDate.parse("2026-12-11"), 0))
     }
 
     @Test
