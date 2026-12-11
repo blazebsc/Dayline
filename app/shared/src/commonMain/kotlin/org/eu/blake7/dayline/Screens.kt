@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -115,6 +116,23 @@ fun DashboardScreen(model: AppModel, school: School) {
                 .padding(start = 16.dp, top = 8.dp, end = 16.dp),
         ) {
             DashboardHeader(model, school)
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(
+                    onClick = { model.go(Screen.Tasks) },
+                    label = { Text("Tasks") },
+                    leadingIcon = { Icon(Icons.Default.List, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                )
+                AssistChip(
+                    onClick = { model.go(Screen.Notices) },
+                    label = { Text("Notices") },
+                    leadingIcon = { Icon(Icons.Default.Notifications, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                )
+                AssistChip(
+                    onClick = { model.openPortalPage(AppModel.PortalPage.Absence) },
+                    label = { Text("Report absence") },
+                )
+            }
             Spacer(Modifier.height(20.dp))
             NextUpCard(model)
             if (model.settings.showTasksCard) {
@@ -135,22 +153,33 @@ fun DashboardScreen(model: AppModel, school: School) {
 }
 
 /**
- * Editorial date header: the school name as an overline, today's date as the
- * headline. "Viewing" appears only for caregiver accounts.
+ * Greeting header: school overline, a time-of-day greeting, then the date.
+ * "Viewing" appears only for caregiver accounts.
  */
 @Composable
 private fun DashboardHeader(model: AppModel, school: School) {
-    val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    val zone = TimeZone.currentSystemDefault()
+    val today = Clock.System.todayIn(zone)
+    val hour = Clock.System.now().toLocalDateTime(zone).time.hour
+    val greeting = when (hour) {
+        in 5..11 -> "Good morning"
+        in 12..16 -> "Good afternoon"
+        in 17..21 -> "Good evening"
+        else -> "Hello"
+    }
     Column(Modifier.fillMaxWidth()) {
         Text(
             school.name.uppercase(),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
+        Text(greeting, style = MaterialTheme.typography.headlineMedium)
+        Spacer(Modifier.height(2.dp))
         Text(
             "${dayNames[today.dayOfWeek]} ${formatDateShort(today)}",
-            style = MaterialTheme.typography.displayLarge,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         val active = model.activeStudent
         if (model.students.size > 1 && active != null) {
@@ -216,11 +245,27 @@ private fun NextUpCard(model: AppModel) {
                         modifier = Modifier.padding(bottom = 3.dp),
                     )
                 }
+                if (next.period.isNotBlank()) {
+                    Text(next.period, style = MaterialTheme.typography.labelLarge, color = heroMuted)
+                }
                 Text(next.subject, style = MaterialTheme.typography.titleLarge, color = heroText)
                 val where = listOfNotNull(next.room, next.teacher).joinToString(" · ")
                 if (where.isNotBlank()) {
                     Spacer(Modifier.height(2.dp))
                     Text(where, style = MaterialTheme.typography.bodyMedium, color = heroMuted)
+                }
+                val firstMin = todaySlots.firstOrNull()?.let(::slotMinutes) ?: nowMinutes
+                val lastMin = todaySlots.lastOrNull()?.let(::slotMinutes) ?: nowMinutes
+                if (lastMin > firstMin) {
+                    Spacer(Modifier.height(10.dp))
+                    LinearProgressIndicator(
+                        progress = {
+                            ((nowMinutes - firstMin).toFloat() / (lastMin - firstMin)).coerceIn(0f, 1f)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = heroText,
+                        trackColor = heroText.copy(alpha = 0.25f),
+                    )
                 }
                 next.attendanceCode?.let {
                     Spacer(Modifier.height(8.dp))
@@ -487,7 +532,15 @@ private fun AttendanceStatsCard(model: AppModel) {
 private fun NoticesSummaryCard(model: AppModel) {
     PanelCard(onClick = { model.go(Screen.Notices) }) {
         Column(Modifier.padding(16.dp)) {
-            Text("Notices", style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.Notifications,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Notices", style = MaterialTheme.typography.titleMedium)
+            }
             Spacer(Modifier.height(4.dp))
             when {
                 model.notices.isEmpty() -> Text(
@@ -520,19 +573,25 @@ private fun NoticesSummaryCard(model: AppModel) {
 @Composable
 private fun PortalCard(school: School) {
     val openUrl = rememberOpenUrl()
-    PanelCard {
-        Column(Modifier.padding(16.dp)) {
-            Text("Portal access", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                school.portalUrl.removePrefix("https://"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = { openUrl(school.portalUrl) }) {
-                Text("Open school portal")
+    PanelCard(onClick = { openUrl(school.portalUrl) }) {
+        Row(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Portal access", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    school.portalUrl.removePrefix("https://"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
+            Icon(
+                Icons.Default.KeyboardArrowRight,
+                contentDescription = "Open school portal",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -693,6 +752,12 @@ private fun TasksSummaryCard(model: AppModel) {
     PanelCard(onClick = { model.go(Screen.Tasks) }) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.List,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(Modifier.width(8.dp))
                 Text("Tasks", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.weight(1f))
                 Text(
@@ -1003,6 +1068,10 @@ private fun DayCard(day: org.eu.blake7.dayline.core.model.TimetableDay) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(day.dayName, style = MaterialTheme.typography.titleMedium)
+                if (day.date == today) {
+                    Spacer(Modifier.width(8.dp))
+                    AssistChip(onClick = {}, label = { Text("Today") })
+                }
                 Spacer(Modifier.weight(1f))
                 Text(
                     formatDateShort(day.date),
