@@ -23,6 +23,7 @@ import org.eu.blake7.dayline.core.model.NceaResultSection
 import org.eu.blake7.dayline.core.model.NceaYearSummary
 import org.eu.blake7.dayline.core.model.PortalAccount
 import org.eu.blake7.dayline.core.model.PortalBlock
+import org.eu.blake7.dayline.core.model.PortalFormPage
 import org.eu.blake7.dayline.core.model.PortalAccountList
 import org.eu.blake7.dayline.core.model.PortalSession
 import org.eu.blake7.dayline.core.model.MonthRef
@@ -132,6 +133,7 @@ class AppModel {
     /** A portal page opened over the shell: generic tables or the absence form. */
     sealed interface PortalPage {
         data class Tables(val title: String, val path: String) : PortalPage
+        data class Form(val title: String, val path: String) : PortalPage
         data object Absence : PortalPage
     }
 
@@ -146,6 +148,7 @@ class AppModel {
         portalPage = page
         when (page) {
             is PortalPage.Tables -> loadPortalBlocks(page.path)
+            is PortalPage.Form -> loadPortalFormPage(page.path)
             PortalPage.Absence -> loadAbsenceForm()
         }
     }
@@ -157,6 +160,53 @@ class AppModel {
         absenceForm = null
         absenceState = LoadState.Idle
         absenceSubmitState = LoadState.Idle
+        portalFormPage = null
+        portalSubmitState = LoadState.Idle
+    }
+
+    /** A form page's intro blocks plus its parsed form (null when the page has none). */
+    var portalFormPage by mutableStateOf<PortalFormPage?>(null)
+        private set
+    var portalSubmitState by mutableStateOf<LoadState>(LoadState.Idle)
+        private set
+
+    private fun loadPortalFormPage(path: String) {
+        val s = school ?: return
+        val cookieSession = webSession ?: return
+        scope.launch {
+            portalBlocksState = LoadState.Loading
+            portalBlocksState = try {
+                portalFormPage = kiwi.portalFormPage(s, cookieSession, path)
+                LoadState.Ready
+            } catch (e: SessionExpiredException) {
+                sessionExpired(s.id)
+                LoadState.Error("Portal session expired.", expired = true)
+            } catch (e: Exception) {
+                LoadState.Error("Could not load that page (" + (e::class.simpleName ?: "error") + ")")
+            }
+        }
+    }
+
+    /** Replay a portal form with the values as left on screen, fields untouched included. */
+    fun submitPortalForm(values: Map<String, String>) {
+        val s = school ?: return
+        val cookieSession = webSession ?: return
+        val form = portalFormPage?.form ?: return
+        scope.launch {
+            portalSubmitState = LoadState.Loading
+            portalSubmitState = try {
+                if (kiwi.submitPortalForm(s, cookieSession, form, values)) {
+                    LoadState.Ready
+                } else {
+                    LoadState.Error("The portal did not confirm that. Nothing may have changed; check the portal.")
+                }
+            } catch (e: SessionExpiredException) {
+                sessionExpired(s.id)
+                LoadState.Error("Portal session expired.", expired = true)
+            } catch (e: Exception) {
+                LoadState.Error("Could not submit (" + (e::class.simpleName ?: "error") + ")")
+            }
+        }
     }
 
     private fun loadPortalBlocks(path: String) {

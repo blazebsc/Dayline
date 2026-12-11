@@ -6,7 +6,11 @@ import org.eu.blake7.dayline.core.model.AbsenceTypeOption
 import org.eu.blake7.dayline.core.model.CalendarEvent
 import org.eu.blake7.dayline.core.model.CalendarMonth
 import org.eu.blake7.dayline.core.model.EventKind
+import org.eu.blake7.dayline.core.model.FormField
+import org.eu.blake7.dayline.core.model.FormSection
 import org.eu.blake7.dayline.core.model.MonthRef
+import org.eu.blake7.dayline.core.model.PortalForm
+import org.eu.blake7.dayline.core.model.PortalFormPage
 import org.eu.blake7.dayline.core.model.PortalBlock
 import org.eu.blake7.dayline.core.model.PortalCell
 import org.eu.blake7.dayline.core.model.NceaResultGroup
@@ -277,36 +281,237 @@ internal fun parseStudentDetails(html: String): List<Pair<String, String>> {
 internal fun parsePortalBlocks(html: String): List<PortalBlock> {
     val root = Xml.parse(html)
     val out = mutableListOf<PortalBlock>()
-    fun collect(el: org.eu.blake7.dayline.core.provider.XmlElement) {
-        when (el.tag) {
-            "script", "style", "nav", "head", "header", "footer" -> return
-            "h1", "h2", "h3", "h4", "h5" -> {
-                val t = el.allText().trim()
-                if (t.isNotEmpty()) out.add(PortalBlock.Heading(t))
-                return
+    collectBlocks(root, out, stopAt = null)
+    return out
+}
+
+/**
+ * Document-order block collection. With [stopAt] set, collection stops at that
+ * element: the generic form parser uses it to split page intro from the form.
+ * Returns true when it stopped.
+ */
+private fun collectBlocks(
+    el: org.eu.blake7.dayline.core.provider.XmlElement,
+    out: MutableList<PortalBlock>,
+    stopAt: org.eu.blake7.dayline.core.provider.XmlElement?,
+): Boolean {
+    if (el === stopAt) return true
+    when (el.tag) {
+        "script", "style", "nav", "head", "header", "footer" -> return false
+        "h1", "h2", "h3", "h4", "h5" -> {
+            val t = el.allText().trim()
+            if (t.isNotEmpty()) out.add(PortalBlock.Heading(t))
+            return false
+        }
+        "table" -> {
+            collectTable(el, out)
+            return false
+        }
+        "a" -> {
+            val href = el.attr("href")
+            val t = el.allText().trim()
+            if (!href.isNullOrEmpty() && t.isNotEmpty()) {
+                out.add(PortalBlock.Link(t, href))
+                return false
             }
-            "table" -> {
-                collectTable(el, out)
-                return
+        }
+    }
+    // Hidden Bootstrap modals (the password-gated child switch) are not page content.
+    val cls = el.attr("class") ?: ""
+    if (cls.contains("modal") || cls.split(Regex("\\s+")).contains("d-none")) return false
+    // A container's own text (report titles, notes) is content; keep it in order.
+    el.text.trim().takeIf { it.length > 2 }?.let { out.add(PortalBlock.Text(it)) }
+    for (child in el.children) {
+        if (collectBlocks(child, out, stopAt)) return true
+    }
+    return false
+}
+
+/**
+ * Any portal page split at its form: content before the form as blocks, plus the
+ * form parsed generically. Pages with no form (course selection out of season)
+ * return the whole page as blocks and a null form. The portal's forms all carry
+ * the session CSRF hidden input, which is how the form is found; the absence
+ * form keeps its dedicated parser and screen.
+ */
+internal fun parsePortalFormPage(html: String): PortalFormPage {
+    val root = Xml.parse(html)
+    // The password-gated child switch is a modal form riding on every page; the
+    // page's own form is the first CSRF form outside any modal.
+    val formEl = root.all(tag = "form").firstOrNull { f ->
+        f.ancestors().none { (it.attr("class") ?: "").contains("modal") } &&
+            f.all(tag = "input").any {
+                (it.attr("name") ?: "").startsWith("sk") && it.attr("type") == "hidden"
             }
-            "a" -> {
-                val href = el.attr("href")
-                val t = el.allText().trim()
-                if (!href.isNullOrEmpty() && t.isNotEmpty()) {
-                    out.add(PortalBlock.Link(t, href))
-                    return
+    }
+    if (formEl == null) return PortalFormPage(parsePortalBlocks(html), null)
+    val intro = mutableListOf<PortalBlock>()
+    collectBlocks(root, intro, stopAt = formEl)
+    return PortalFormPage(intro, parsePortalForm(formEl))
+}
+
+private fun humanize(raw: String): String =
+    raw.replace(Regex("([a-z0-9])([A-Z])"), "$1 $2")
+        .split(Regex("[^A-Za-z0-9]+"))
+        .filter { it.isNotEmpty() }
+        .joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } }
+
+private fun parsePortalForm(form: org.eu.blake7.dayline.core.provider.XmlElement): PortalForm {
+    val labelsByFor = form.all(tag = "label").mapNotNull { l ->
+        val forId = l.attr("for") ?: return@mapNotNull null
+        val text = l.allText().trim().removeSuffix("*").trim()
+        if (forId.isEmpty() || text.isEmpty()) null else forId to text
+    }.toMap()
+
+    fun cleanLabel(text: String): String = text.removeSuffix("*").trim()
+
+    fun labelFor(el: org.eu.blake7.dayline.core.provider.XmlElement): String {
+        val id = el.attr("id") ?: ""
+        if (id.isNotEmpty()) labelsByFor[id]?.let { return it }
+        el.ancestors().firstOrNull { it.tag == "label" }
+            ?.allText()?.trim()?.takeIf { it.isNotEmpty() }
+            ?.let { return cleanLabel(it) }
+        val parent = el.parent
+        if (parent != null) {
+            val idx = parent.children.indexOf(el)
+            for (j in idx - 1 downTo 0) {
+                val sib = parent.children[j]
+                if (sib.tag == "label" || sib.tag == "div" || sib.tag == "span" || sib.tag == "p") {
+                    val t = cleanLabel(sib.allText().trim())
+                    if (t.isNotEmpty() && t.length <= 60) return t
                 }
             }
         }
-        // Hidden Bootstrap modals (the password-gated child switch) are not page content.
-        val cls = el.attr("class") ?: ""
-        if (cls.contains("modal") || cls.split(Regex("\\s+")).contains("d-none")) return
-        // A container's own text (report titles, notes) is content; keep it in order.
-        el.text.trim().takeIf { it.length > 2 }?.let { out.add(PortalBlock.Text(it)) }
-        el.children.forEach { collect(it) }
+        return humanize(el.attr("name")?.substringAfterLast('[')?.trimEnd(']') ?: id)
     }
-    collect(root)
-    return out
+
+    fun radioLabel(el: org.eu.blake7.dayline.core.provider.XmlElement): String {
+        val id = el.attr("id") ?: ""
+        labelsByFor[id]?.let { return it }
+        return when {
+            id.contains("send_all") -> "Send All"
+            id.contains("send_required") -> "Send Required Only"
+            id.contains("dont_send") -> "Don't Send"
+            else -> labelFor(el)
+        }
+    }
+
+    fun groupLabel(name: String): String = when {
+        name.endsWith("[Share_Details]") -> "Details"
+        name.endsWith("[Share_Photo]") -> "Photo"
+        name.endsWith("[Share_Other]") -> "Other"
+        else -> humanize(name.substringAfterLast('[').trimEnd(']').ifEmpty { name })
+    }
+
+    val sections = mutableListOf<FormSection>()
+    var heading = ""
+    val fields = mutableListOf<FormField>()
+    var submitLabel = "Submit"
+
+    fun flushSection() {
+        if (fields.isNotEmpty() || heading.isNotEmpty()) {
+            sections.add(FormSection(heading, fields.toList()))
+            fields.clear()
+        }
+        heading = ""
+    }
+
+    fun walk(el: org.eu.blake7.dayline.core.provider.XmlElement) {
+        when (el.tag) {
+            "script", "style", "label" -> return
+            "h1", "h2", "h3", "h4", "h5" -> {
+                val t = el.allText().trim()
+                if (t.isNotEmpty()) {
+                    flushSection()
+                    heading = t
+                }
+                return
+            }
+            "button" -> {
+                if ((el.attr("type") ?: "submit") == "submit") {
+                    el.allText().trim().takeIf { it.isNotEmpty() }?.let { submitLabel = it }
+                }
+                return
+            }
+            "input" -> {
+                val name = el.attr("name") ?: return
+                when (el.attr("type")?.lowercase() ?: "text") {
+                    "hidden" -> fields.add(FormField.Hidden(name, el.attr("value") ?: ""))
+                    "password" -> fields.add(FormField.Password(name, labelFor(el)))
+                    "radio" -> {
+                        val value = el.attr("value") ?: "on"
+                        val existing = fields.filterIsInstance<FormField.RadioGroup>()
+                            .firstOrNull { it.name == name }
+                        val option = value to radioLabel(el)
+                        val checked = el.attr("checked") != null
+                        if (existing == null) {
+                            fields.add(
+                                FormField.RadioGroup(
+                                    name = name,
+                                    label = groupLabel(name),
+                                    options = listOf(option),
+                                    selected = value.takeIf { checked },
+                                ),
+                            )
+                        } else {
+                            val i = fields.indexOf(existing)
+                            fields[i] = existing.copy(
+                                options = existing.options + option,
+                                selected = value.takeIf { checked } ?: existing.selected,
+                            )
+                        }
+                    }
+                    "checkbox" -> fields.add(
+                        FormField.Checkbox(
+                            name = name,
+                            label = labelFor(el),
+                            value = el.attr("value") ?: "on",
+                            checked = el.attr("checked") != null,
+                        ),
+                    )
+                    "submit" -> el.attr("value")?.takeIf { it.isNotBlank() }?.let { submitLabel = it }
+                    "button", "reset", "file", "image" -> Unit
+                    else -> fields.add(
+                        FormField.Text(name, labelFor(el), el.attr("value") ?: ""),
+                    )
+                }
+                return
+            }
+            "textarea" -> {
+                val name = el.attr("name") ?: return
+                fields.add(FormField.Textarea(name, labelFor(el), el.allText().trim()))
+                return
+            }
+            "select" -> {
+                val name = el.attr("name") ?: return
+                val options = el.all(tag = "option").map { opt ->
+                    (opt.attr("value") ?: opt.allText().trim()) to opt.allText().trim()
+                }
+                val selected = el.all(tag = "option")
+                    .firstOrNull { it.attr("selected") != null }
+                    ?.let { it.attr("value") ?: it.allText().trim() }
+                    ?: options.firstOrNull()?.first
+                    ?: ""
+                fields.add(FormField.Select(name, labelFor(el), options, selected))
+                return
+            }
+        }
+        el.children.forEach { walk(it) }
+    }
+    walk(form)
+    flushSection()
+
+    val csrfName = form.all(tag = "input")
+        .firstOrNull { (it.attr("name") ?: "").startsWith("sk") && it.attr("type") == "hidden" }
+        ?.attr("name") ?: ""
+
+    return PortalForm(
+        action = form.attr("action") ?: "",
+        enctype = form.attr("enctype"),
+        csrfName = csrfName,
+        submitLabel = submitLabel,
+        sections = sections,
+    )
 }
 
 /**

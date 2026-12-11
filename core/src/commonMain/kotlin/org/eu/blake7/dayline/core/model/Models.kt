@@ -259,3 +259,56 @@ data class AppSettings(
     val showNoticesCard: Boolean = true,
     val showPortalCard: Boolean = true,
 )
+
+/**
+ * A portal page's form, parsed generically: sections (split by in-form headings,
+ * e.g. one per data-sharing service) holding fields in document order. Hidden
+ * fields ride along untouched, so submission replays what the browser would send.
+ */
+data class PortalForm(
+    val action: String,
+    val enctype: String? = null,
+    /** The session-bound CSRF field name, for telling acceptance from a re-render. */
+    val csrfName: String = "",
+    val submitLabel: String = "Submit",
+    val sections: List<FormSection> = emptyList(),
+)
+
+data class FormSection(
+    val heading: String = "",
+    val fields: List<FormField> = emptyList(),
+)
+
+sealed interface FormField {
+    data class Hidden(override val name: String, val value: String) : FormField
+    data class Text(override val name: String, val label: String, val initial: String = "") : FormField
+    data class Password(override val name: String, val label: String) : FormField
+    data class Textarea(override val name: String, val label: String, val initial: String = "") : FormField
+    data class Select(
+        override val name: String,
+        val label: String,
+        val options: List<Pair<String, String>>,
+        val selected: String = "",
+    ) : FormField
+    data class RadioGroup(
+        override val name: String,
+        val label: String = "",
+        val options: List<Pair<String, String>>,
+        val selected: String? = null,
+    ) : FormField
+    data class Checkbox(
+        override val name: String,
+        val label: String,
+        val value: String = "on",
+        val checked: Boolean = false,
+    ) : FormField
+
+    /** The field name carries the value in submissions and the UI state map. */
+    val name: String
+}
+
+/** A portal page split at its form: content before it, and the form itself. */
+data class PortalFormPage(
+    val intro: List<PortalBlock> = emptyList(),
+    val form: PortalForm? = null,
+)

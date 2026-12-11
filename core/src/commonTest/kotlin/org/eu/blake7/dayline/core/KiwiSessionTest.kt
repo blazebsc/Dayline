@@ -23,6 +23,7 @@ import org.eu.blake7.dayline.core.provider.kiwi.parseAmPmMinutes
 import org.eu.blake7.dayline.core.provider.kiwi.parseAttendancePage
 import org.eu.blake7.dayline.core.provider.kiwi.parseCalendarMonth
 import org.eu.blake7.dayline.core.provider.kiwi.parseAbsenceForm
+import org.eu.blake7.dayline.core.provider.kiwi.parsePortalFormPage
 import org.eu.blake7.dayline.core.provider.kiwi.parseNceaSummary
 import org.eu.blake7.dayline.core.provider.kiwi.parsePortalBlocks
 import org.eu.blake7.dayline.core.provider.kiwi.parseResultsList
@@ -279,6 +280,91 @@ class KiwiSessionTest {
         val link = blocks[4] as org.eu.blake7.dayline.core.model.PortalBlock.Link
         assertEquals("Download", link.text)
         assertEquals("/reports/download/abc.pdf", link.href)
+    }
+
+    @Test
+    fun changePasswordFormParsing() {
+        val html = """<html><body><main>
+<p>Your Password must be 16 characters long or more.</p>
+<form action="https://freyberg.school.kiwi/details/change_password" method="post">
+<input type="hidden" name="sk97484f2740057c4b7b89bd55ecde9b4d" value="594aa62d405c7655293013c6e58cab3f">
+<div><label>Current Password *</label><input type="password" name="currentPassword"></div>
+<div><label>New Password *</label><input type="password" name="newPassword"></div>
+<div><label>Confirm Password *</label><input type="password" name="confirmPassword"></div>
+<button type="submit">Update Password</button>
+</form></main></body></html>"""
+        val page = parsePortalFormPage(html)
+        val form = page.form ?: fail("form not parsed")
+        assertEquals("https://freyberg.school.kiwi/details/change_password", form.action)
+        assertEquals("sk97484f2740057c4b7b89bd55ecde9b4d", form.csrfName)
+        assertEquals("Update Password", form.submitLabel)
+        assertTrue(page.intro.any { it is org.eu.blake7.dayline.core.model.PortalBlock.Text })
+        val fields = form.sections.flatMap { it.fields }
+        assertEquals(4, fields.size)
+        assertTrue(fields[0] is org.eu.blake7.dayline.core.model.FormField.Hidden)
+        assertTrue(fields[1] is org.eu.blake7.dayline.core.model.FormField.Password)
+        assertEquals("currentPassword", fields[1].name)
+        assertEquals("newPassword", fields[2].name)
+        assertEquals("confirmPassword", fields[3].name)
+    }
+
+    @Test
+    fun dataSharingFormParsing() {
+        val html = """<html><body><main>
+<form action="https://freyberg.school.kiwi/details/data_sharing" method="post">
+<input type="hidden" name="sk97484f2740057c4b7b89bd55ecde9b4d" value="594aa62d405c7655293013c6e58cab3f">
+<input type="hidden" name="action" value="update">
+<h3>Wonde</h3>
+<input type="hidden" name="data_sharing[999][id]" value="108">
+<input type="hidden" name="data_sharing[999][Share_Details]" value="0">
+<input type="radio" name="data_sharing[999][Share_Details]" id="default_details_send_all" value="1">
+<input type="radio" name="data_sharing[999][Share_Details]" id="default_details_send_required" value="2" checked="">
+<input type="radio" name="data_sharing[999][Share_Details]" id="default_details_dont_send" value="0">
+<button type="submit">Save Changes</button>
+</form></main></body></html>"""
+        val page = parsePortalFormPage(html)
+        val form = page.form ?: fail("form not parsed")
+        assertEquals("Save Changes", form.submitLabel)
+        // CSRF + action sit in a heading-less first section; Wonde is the second.
+        val wonde = form.sections.first { it.heading == "Wonde" }
+        val fields = wonde.fields
+        val group = fields.filterIsInstance<org.eu.blake7.dayline.core.model.FormField.RadioGroup>().single()
+        assertEquals("data_sharing[999][Share_Details]", group.name)
+        assertEquals("Details", group.label)
+        assertEquals(listOf("1", "2", "0"), group.options.map { it.first })
+        assertEquals(listOf("Send All", "Send Required Only", "Don't Send"), group.options.map { it.second })
+        assertEquals("2", group.selected)
+        assertEquals("108", (fields[0] as org.eu.blake7.dayline.core.model.FormField.Hidden).value)
+    }
+
+    @Test
+    fun formlessPageFallsBackToBlocks() {
+        val html = """<html><body><main>
+<h2>Course Selection</h2>
+<p>There are currently no Course Selection Programmes available.</p>
+</main></body></html>"""
+        val page = parsePortalFormPage(html)
+        assertNull(page.form)
+        assertTrue(page.intro.isNotEmpty())
+    }
+
+    @Test
+    fun modalSwitchFormIsNotThePageForm() {
+        // Every portal page carries the child-switch modal form; a page whose only
+        // CSRF form is that modal has no form of its own.
+        val html = """<html><body><main>
+<h2>Course Selection</h2>
+<p>There are currently no Course Selection Programmes available.</p>
+</main>
+<div class="modal fade"><form action="https://freyberg.school.kiwi/" method="POST">
+<input type="hidden" name="sk336875ea58dc9067ed5e854907f5beb7" value="abc">
+<input type="password" name="horse-goat-pig-f78f53b3dd22c9529c9e06e75ed85dcc">
+<button type="submit">Switch</button>
+</form></div>
+</body></html>"""
+        val page = parsePortalFormPage(html)
+        assertNull(page.form)
+        assertTrue(page.intro.any { it is org.eu.blake7.dayline.core.model.PortalBlock.Text })
     }
 
     @Test

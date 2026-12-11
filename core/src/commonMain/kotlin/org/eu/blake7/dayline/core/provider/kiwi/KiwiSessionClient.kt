@@ -2,8 +2,10 @@ package org.eu.blake7.dayline.core.provider.kiwi
 
 import io.ktor.client.HttpClient
 import io.ktor.client.request.cookie
+import io.ktor.client.request.forms.FormDataContent
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
+import io.ktor.http.Parameters
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -12,11 +14,14 @@ import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
 import org.eu.blake7.dayline.core.model.AbsenceForm
 import org.eu.blake7.dayline.core.model.CalendarMonth
+import org.eu.blake7.dayline.core.model.FormField
 import org.eu.blake7.dayline.core.model.CookieSession
 import org.eu.blake7.dayline.core.model.NceaResultSection
 import org.eu.blake7.dayline.core.model.NceaYearSummary
 import org.eu.blake7.dayline.core.model.PortalBlock
 import org.eu.blake7.dayline.core.model.PortalCell
+import org.eu.blake7.dayline.core.model.PortalForm
+import org.eu.blake7.dayline.core.model.PortalFormPage
 import org.eu.blake7.dayline.core.model.School
 import org.eu.blake7.dayline.core.model.TimetableWeek
 
@@ -87,6 +92,58 @@ class KiwiSessionClient(private val http: HttpClient) {
     suspend fun portalBlocks(school: School, session: CookieSession, path: String): List<PortalBlock> =
         resolveLinks(parsePortalBlocks(fetch(school, session, school.portalUrl.trimEnd('/') + path)), school.portalUrl)
 
+    /** A portal page split at its form: intro blocks plus the generic native form. */
+    suspend fun portalFormPage(school: School, session: CookieSession, path: String): PortalFormPage {
+        val base = school.portalUrl.trimEnd('/')
+        val page = parsePortalFormPage(fetch(school, session, base + path))
+        val form = page.form?.let { it.copy(action = resolveUrl(it.action, base)) }
+        return PortalFormPage(resolveLinks(page.intro, base), form)
+    }
+
+    /**
+     * Replay the portal form exactly as a browser would: hidden fields in place,
+     * chosen radios and checkboxes, in document order, encoded per the form's own
+     * enctype. True when the response no longer carries the form's CSRF field
+     * (accepted and redirected) or shows a success banner; a re-rendered form
+     * means the portal rejected the values.
+     */
+    suspend fun submitPortalForm(
+        school: School,
+        session: CookieSession,
+        form: PortalForm,
+        values: Map<String, String>,
+    ): Boolean {
+        val pairs = mutableListOf<Pair<String, String>>()
+        form.sections.forEach { section ->
+            section.fields.forEach { field ->
+                when (field) {
+                    is FormField.Hidden -> pairs.add(field.name to field.value)
+                    is FormField.Text -> pairs.add(field.name to (values[field.name] ?: field.initial))
+                    is FormField.Password -> pairs.add(field.name to (values[field.name] ?: ""))
+                    is FormField.Textarea -> pairs.add(field.name to (values[field.name] ?: field.initial))
+                    is FormField.Select -> pairs.add(field.name to (values[field.name] ?: field.selected))
+                    is FormField.RadioGroup -> values[field.name]?.takeIf { it.isNotEmpty() }
+                        ?.let { pairs.add(field.name to it) }
+                    is FormField.Checkbox -> if (values[field.name] == "true") pairs.add(field.name to field.value)
+                }
+            }
+        }
+        val response = http.post(form.action) {
+            session.cookies.forEach { (n, v) -> cookie(n, v) }
+            header("User-Agent", BROWSER_UA)
+            header("Referer", school.portalUrl.trimEnd('/') + "/")
+            if (form.enctype?.contains("multipart", ignoreCase = true) == true) {
+                setBody(MultiPartFormDataContent(formData { pairs.forEach { (k, v) -> append(k, v) } }))
+            } else {
+                setBody(FormDataContent(Parameters.build { pairs.forEach { (k, v) -> append(k, v) } }))
+            }
+        }
+        val body = response.bodyAsText()
+        if (body.contains("/auth/login/token")) throw SessionExpiredException()
+        return body.contains("alert-success", ignoreCase = true) ||
+            (form.csrfName.isNotEmpty() && !body.contains(form.csrfName))
+    }
+
     /** The absence-reporting form, captured fresh before every submission. */
     suspend fun absenceForm(school: School, session: CookieSession): AbsenceForm =
         parseAbsenceForm(fetch(school, session, school.portalUrl.trimEnd('/') + "/absence_report"))
@@ -146,6 +203,13 @@ class KiwiSessionClient(private val http: HttpClient) {
             throw SessionExpiredException()
         }
         return body
+    }
+
+    private fun resolveUrl(url: String, baseUrl: String): String = when {
+        url.isEmpty() -> baseUrl.trimEnd('/') + "/"
+        url.startsWith("http://") || url.startsWith("https://") -> url
+        url.startsWith("/") -> baseUrl.trimEnd('/') + url
+        else -> baseUrl.trimEnd('/') + "/" + url
     }
 
     /** Root-relative links (report downloads) become absolute against the portal. */

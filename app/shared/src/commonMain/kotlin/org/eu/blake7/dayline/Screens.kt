@@ -58,6 +58,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -67,6 +68,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -82,9 +84,11 @@ import org.eu.blake7.dayline.core.model.AbsenceForm
 import org.eu.blake7.dayline.core.model.AttendanceSummary
 import org.eu.blake7.dayline.core.model.CalendarMonth
 import org.eu.blake7.dayline.core.model.EventKind
+import org.eu.blake7.dayline.core.model.FormField
 import org.eu.blake7.dayline.core.model.MonthRef
 import org.eu.blake7.dayline.core.model.Notice
 import org.eu.blake7.dayline.core.model.PortalBlock
+import org.eu.blake7.dayline.core.model.PortalForm
 import org.eu.blake7.dayline.core.model.ProviderType
 import org.eu.blake7.dayline.core.model.School
 import org.eu.blake7.dayline.core.model.Task
@@ -1451,15 +1455,11 @@ private fun DataCard(model: AppModel) {
 @Composable
 fun MoreScreen(model: AppModel, school: School) {
     var showReset by remember { mutableStateOf(false) }
-    var portalViewer by remember { mutableStateOf<Pair<String, String>?>(null) }
     if (showReset) {
         ConfirmResetDialog(
             onConfirm = { showReset = false; model.resetApp() },
             onDismiss = { showReset = false },
         )
-    }
-    portalViewer?.let { (title, path) ->
-        PortalPageDialog(school = school, path = path, title = title) { portalViewer = null }
     }
     ScreenScaffold(title = "More") {
         Column(
@@ -1587,19 +1587,18 @@ fun MoreScreen(model: AppModel, school: School) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(8.dp))
+                    PortalLinkRow("Report an absence") {
+                        model.openPortalPage(AppModel.PortalPage.Absence)
+                    }
                     nativePortalPages.forEach { (label, path) ->
                         PortalLinkRow(label) {
                             model.openPortalPage(AppModel.PortalPage.Tables(label, path))
                         }
                     }
-                    Text(
-                        "Interactive pages, in the portal's own view:",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
-                    )
-                    viewerPortalPages.forEach { (label, path) ->
-                        PortalLinkRow(label) { portalViewer = label to path }
+                    formPortalPages.forEach { (label, path) ->
+                        PortalLinkRow(label) {
+                            model.openPortalPage(AppModel.PortalPage.Form(label, path))
+                        }
                     }
                 }
             }
@@ -1818,7 +1817,7 @@ fun providerLabel(type: ProviderType): String = when (type) {
     ProviderType.PORTAL_ONLY -> "Portal link only"
 }
 
-/** Portal pages with native screens: tables, documents and the absence form. */
+/** Portal pages with native screens: tables, documents, careers and the absence form. */
 private val nativePortalPages = listOf(
     "School reports" to "/reports",
     "Caregiver details" to "/caregiver_details",
@@ -1826,14 +1825,14 @@ private val nativePortalPages = listOf(
     "Groups" to "/groups",
     "Financial" to "/financial",
     "Awards" to "/results_awards",
+    "Careers and pathways" to "/careers_pathways",
 )
 
-/** Interactive beta and account-security pages: the portal's own UI is safer. */
-private val viewerPortalPages = listOf(
-    "Careers and pathways" to "/careers_pathways",
-    "Course selection (beta)" to "/courseselection",
+/** Portal pages whose form is rendered natively and replayed to the portal. */
+private val formPortalPages = listOf(
     "Change portal password" to "/details/change_password",
     "Data sharing" to "/details/data_sharing",
+    "Course selection" to "/courseselection",
 )
 
 private val dayNames = mapOf(
@@ -1972,43 +1971,70 @@ fun PortalPageScreen(model: AppModel) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    // Report titles sit in a text block right before their Download link.
-                    var lastText = ""
-                    model.portalBlocks.forEach { block ->
-                        when (block) {
-                            is PortalBlock.Heading -> {
-                                Spacer(Modifier.height(16.dp))
-                                Text(block.text, style = MaterialTheme.typography.titleMedium)
-                                lastText = block.text
-                            }
-                            is PortalBlock.Text -> {
-                                Spacer(Modifier.height(6.dp))
-                                Text(block.text, style = MaterialTheme.typography.bodyMedium)
-                                lastText = block.text
-                            }
-                            is PortalBlock.Link -> {
-                                val name = if (lastText.isNotBlank() && !lastText.equals("download", true)) {
-                                    lastText
-                                } else {
-                                    "document"
-                                }
-                                TextButton(
-                                    onClick = { model.downloadDocument(block.href, name) },
-                                    enabled = model.openingDocument == null,
-                                ) {
-                                    if (model.openingDocument == block.href) {
-                                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                                        Spacer(Modifier.width(8.dp))
-                                    }
-                                    Text(if (block.text.equals("download", true)) "Download" else block.text)
-                                }
-                            }
-                            is PortalBlock.Table -> PortalTableCard(model, block)
-                        }
-                    }
+                    PortalBlocksContent(model, model.portalBlocks)
                     Spacer(Modifier.height(24.dp))
                 }
             }
+        }
+    }
+}
+
+/**
+ * Ordered blocks (headings, text, tables, links) shared by the tables screen and
+ * a form page's intro. Links go three ways: in-page anchors stay as plain text,
+ * document downloads fetch with the session, anything else opens in the browser.
+ */
+@Composable
+private fun PortalBlocksContent(model: AppModel, blocks: List<PortalBlock>) {
+    val openUrl = rememberOpenUrl()
+    // Report titles sit in a text block right before their Download link.
+    var lastText = ""
+    blocks.forEach { block ->
+        when (block) {
+            is PortalBlock.Heading -> {
+                Spacer(Modifier.height(16.dp))
+                Text(block.text, style = MaterialTheme.typography.titleMedium)
+                lastText = block.text
+            }
+            is PortalBlock.Text -> {
+                Spacer(Modifier.height(6.dp))
+                Text(block.text, style = MaterialTheme.typography.bodyMedium)
+                lastText = block.text
+            }
+            is PortalBlock.Link -> {
+                val isDocument = block.href.contains("/download/") || block.href.endsWith(".pdf", ignoreCase = true)
+                when {
+                    block.href.startsWith("#") -> {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            block.text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    isDocument -> {
+                        val name = if (lastText.isNotBlank() && !lastText.equals("download", true)) {
+                            lastText
+                        } else {
+                            "document"
+                        }
+                        TextButton(
+                            onClick = { model.downloadDocument(block.href, name) },
+                            enabled = model.openingDocument == null,
+                        ) {
+                            if (model.openingDocument == block.href) {
+                                CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text(if (block.text.equals("download", true)) "Download" else block.text)
+                        }
+                    }
+                    else -> TextButton(onClick = { openUrl(block.href) }) {
+                        Text(block.text)
+                    }
+                }
+            }
+            is PortalBlock.Table -> PortalTableCard(model, block)
         }
     }
 }
@@ -2046,6 +2072,201 @@ private fun PortalTableCard(model: AppModel, table: PortalBlock.Table) {
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * A portal page with a form (change password, data sharing, course selection when
+ * programmes are open): intro blocks first, then the parsed fields, submitted
+ * back exactly as the browser would. Pages with no form render as plain blocks.
+ */
+@Composable
+fun PortalFormScreen(model: AppModel) {
+    val page = model.portalPage
+    if (page !is AppModel.PortalPage.Form) return
+    BackPressHandler(enabled = true) { model.closePortalPage() }
+    ScreenScaffold(
+        title = page.title,
+        actions = {
+            IconButton(onClick = { model.closePortalPage() }) {
+                Icon(Icons.Default.Close, contentDescription = "Close ${page.title}")
+            }
+        },
+    ) {
+        when (model.portalBlocksState) {
+            LoadState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            else -> {
+                val error = (model.portalBlocksState as? LoadState.Error)?.message
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                ) {
+                    error?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    val formPage = model.portalFormPage
+                    if (formPage != null) {
+                        PortalBlocksContent(model, formPage.intro)
+                        val form = formPage.form
+                        if (form == null) {
+                            if (formPage.intro.isEmpty() && error == null) {
+                                Text(
+                                    "Nothing on this page.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        } else if (model.portalSubmitState == LoadState.Ready) {
+                            Spacer(Modifier.height(16.dp))
+                            PanelCard(fill = MaterialTheme.colorScheme.primaryContainer) {
+                                Column(Modifier.padding(16.dp)) {
+                                    Text("Done.", style = MaterialTheme.typography.titleMedium)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        "The portal accepted the form.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(16.dp))
+                            Button(onClick = { model.closePortalPage() }) { Text("Done") }
+                        } else {
+                            Spacer(Modifier.height(16.dp))
+                            PortalFormContent(form, model)
+                        }
+                    }
+                    Spacer(Modifier.height(24.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PortalFormContent(form: PortalForm, model: AppModel) {
+    val values = remember(form) {
+        mutableStateMapOf<String, String>().apply {
+            form.sections.forEach { section ->
+                section.fields.forEach { field ->
+                    when (field) {
+                        is FormField.Text -> put(field.name, field.initial)
+                        is FormField.Textarea -> put(field.name, field.initial)
+                        is FormField.Select -> put(field.name, field.selected)
+                        is FormField.RadioGroup -> put(field.name, field.selected ?: "")
+                        is FormField.Checkbox -> put(field.name, if (field.checked) "true" else "false")
+                        else -> Unit
+                    }
+                }
+            }
+        }
+    }
+    val busy = model.portalSubmitState == LoadState.Loading
+
+    form.sections.forEach { section ->
+        // Sections holding only hidden fields (the CSRF pair) render nothing.
+        val visible = section.fields.filter { it !is FormField.Hidden }
+        if (visible.isEmpty()) return@forEach
+        if (section.heading.isNotEmpty()) {
+            Text(
+                section.heading,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+            )
+        }
+        PanelCard {
+            Column(Modifier.padding(12.dp)) {
+                visible.forEach { field ->
+                    when (field) {
+                        is FormField.Text -> OutlinedTextField(
+                            value = values[field.name] ?: "",
+                            onValueChange = { values[field.name] = it },
+                            label = { Text(field.label) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        )
+                        is FormField.Password -> OutlinedTextField(
+                            value = values[field.name] ?: "",
+                            onValueChange = { values[field.name] = it },
+                            label = { Text(field.label) },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        )
+                        is FormField.Textarea -> OutlinedTextField(
+                            value = values[field.name] ?: "",
+                            onValueChange = { values[field.name] = it },
+                            label = { Text(field.label) },
+                            minLines = 3,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        )
+                        is FormField.Select -> {
+                            Text(field.label, style = MaterialTheme.typography.labelLarge)
+                            field.options.forEach { (value, label) ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(
+                                        selected = values[field.name] == value,
+                                        onClick = { values[field.name] = value },
+                                    )
+                                    Text(label, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                        is FormField.RadioGroup -> {
+                            if (field.label.isNotEmpty()) {
+                                Text(field.label, style = MaterialTheme.typography.labelLarge)
+                            }
+                            field.options.forEach { (value, label) ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(
+                                        selected = values[field.name] == value,
+                                        onClick = { values[field.name] = value },
+                                    )
+                                    Text(label, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                        is FormField.Checkbox -> Row(
+                            Modifier.clickable { values[field.name] = if (values[field.name] == "true") "false" else "true" },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(
+                                checked = values[field.name] == "true",
+                                onCheckedChange = { values[field.name] = it.toString() },
+                            )
+                            Text(field.label, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        is FormField.Hidden -> Unit
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+
+    Button(
+        onClick = { model.submitPortalForm(values.toMap()) },
+        enabled = !busy,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        if (busy) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        } else {
+            Text(form.submitLabel)
+        }
+    }
+    (model.portalSubmitState as? LoadState.Error)?.let { err ->
+        Spacer(Modifier.height(8.dp))
+        Text(err.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        if (err.expired) {
+            Spacer(Modifier.height(4.dp))
+            ExpiredSignInRow(model)
         }
     }
 }

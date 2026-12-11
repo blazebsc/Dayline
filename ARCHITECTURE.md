@@ -125,7 +125,10 @@ selectors, defensively.
 | `/student_details` | NSN, names, DOB, first attendance | table |
 | `/absence_report` | a form for *reporting* future absences (Today/Tomorrow + type + reason), not statistics | HTML |
 | `/reports` | school report documents | HTML, PDF links |
-| `/groups`, `/financial`, `/careers_pathways`, `/courseselection`, `/caregiver_details`, `/medical_details`, `/absence_report`, `/details/*` | groups, finances, careers, course selection, caregiver and medical details, the absence-reporting form, account pages | HTML, opened in the in-app portal viewer; cold deep-links bounce to Home, so the viewer loads Home first and hops to the target path |
+| `/groups`, `/financial`, `/caregiver_details`, `/medical_details`, `/results_awards` | groups, finances, caregiver and medical details, awards | HTML, rendered natively from generic blocks (headings, paragraphs, tables, links) |
+| `/careers_pathways` | standards by sector with the student's results | HTML, same generic blocks; in-page anchors stay text, job links open in the browser |
+| `/absence_report` | the absence-reporting form | HTML, dedicated native form (CSRF captured fresh, multipart POST), verified field-for-field in a real browser |
+| `/details/change_password`, `/details/data_sharing`, `/courseselection` | password change, per-service sharing consents, course programmes when open | HTML, one generic native form renderer: intro blocks plus parsed fields (hidden carried verbatim, radios grouped by name, submit label from the page), submitted urlencoded or multipart per the form's enctype; the child-switch modal form riding on every page is skipped when locating the page's own form |
 | `/students/profile` | profile photo (binary image) | image |
 | `/auth/logout` | ends the session | |
 
