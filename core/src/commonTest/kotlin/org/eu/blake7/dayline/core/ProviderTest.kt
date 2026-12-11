@@ -165,6 +165,29 @@ class ProviderTest {
     }
 
     @Test
+    fun probeReadsUserAccessMatrix() = runTest {
+        // Defensive shape: feature elements naming Get* commands with YES/NO text.
+        // No classic account exists to verify against yet (ROADMAP blockers).
+        val settings = """<?xml version="1.0"?>
+<SettingsResults>
+    <ErrorCode>0</ErrorCode>
+    <SchoolName>Freyberg High School</SchoolName>
+    <UserAccess>
+        <GetNotices>YES</GetNotices>
+        <GetStudentTimetable>NO</GetStudentTimetable>
+        <GetStudentAttendance>YES</GetStudentAttendance>
+    </UserAccess>
+</SettingsResults>"""
+        val engine = fakeEngine(kamarResponse = 200 to settings)
+        val school = SchoolProbe(HttpClient(engine)).probeSchool("freyberg.school.kiwi")
+        assertEquals(ProviderType.KAMAR_WS, school.providerType)
+        assertEquals(true, school.availability["Notices"])
+        assertEquals(false, school.availability["Timetable"])
+        assertEquals(true, school.availability["Attendance"])
+        assertNull(school.availability["Calendar"])
+    }
+
+    @Test
     fun probeFallsBackToPublicFeedWhenNoWebService() = runTest {
         val engine = fakeEngine(kamarResponse = 404 to "not found")
         val school = SchoolProbe(HttpClient(engine)).probeSchool("https://freyberg.school.kiwi/")

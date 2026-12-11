@@ -15,7 +15,10 @@ import org.eu.blake7.dayline.core.model.MonthRef
 import org.eu.blake7.dayline.core.model.ProviderType
 import org.eu.blake7.dayline.core.model.School
 import org.eu.blake7.dayline.core.model.Student
+import org.eu.blake7.dayline.core.model.TimetableDay
+import org.eu.blake7.dayline.core.model.TimetableSlot
 import org.eu.blake7.dayline.core.model.julopLabel
+import org.eu.blake7.dayline.core.model.nextSchoolDay
 import org.eu.blake7.dayline.core.provider.kiwi.KiwiSessionClient
 import org.eu.blake7.dayline.core.provider.kiwi.SessionExpiredException
 import org.eu.blake7.dayline.core.provider.kiwi.parseAccountName
@@ -365,6 +368,24 @@ class KiwiSessionTest {
         val page = parsePortalFormPage(html)
         assertNull(page.form)
         assertTrue(page.intro.any { it is org.eu.blake7.dayline.core.model.PortalBlock.Text })
+    }
+
+    @Test
+    fun nextSchoolDaySkipsEmptyDays() {
+        fun day(date: String, classes: Int) = TimetableDay(
+            date = LocalDate.parse(date),
+            dayName = date,
+            slots = List(classes) { TimetableSlot(date = LocalDate.parse(date), period = "", subject = "X") },
+        )
+        val days = listOf(
+            day("2026-12-11", 3), // today (Friday)
+            day("2026-12-12", 0), // Saturday
+            day("2026-12-13", 0), // Sunday
+            day("2026-12-14", 2), // Monday
+        )
+        assertEquals("2026-12-14", nextSchoolDay(days, LocalDate.parse("2026-12-11"))?.date?.toString())
+        assertNull(nextSchoolDay(days, LocalDate.parse("2026-12-14")))
+        assertNull(nextSchoolDay(emptyList(), LocalDate.parse("2026-12-11")))
     }
 
     @Test

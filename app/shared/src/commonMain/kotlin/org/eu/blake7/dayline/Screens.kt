@@ -67,6 +67,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -88,12 +90,14 @@ import org.eu.blake7.dayline.core.model.FormField
 import org.eu.blake7.dayline.core.model.MonthRef
 import org.eu.blake7.dayline.core.model.Notice
 import org.eu.blake7.dayline.core.model.PortalBlock
+import org.eu.blake7.dayline.core.model.nextSchoolDay
 import org.eu.blake7.dayline.core.model.PortalForm
 import org.eu.blake7.dayline.core.model.ProviderType
 import org.eu.blake7.dayline.core.model.School
 import org.eu.blake7.dayline.core.model.Task
 import org.eu.blake7.dayline.core.model.ThemeMode
 import org.eu.blake7.dayline.core.model.TimetableSlot
+import org.eu.blake7.dayline.core.model.julopLabel
 
 /**
  * The five shell screens. Dashboard, Timetable and More render real data when the
@@ -226,6 +230,9 @@ private fun NextUpCard(model: AppModel) {
                         color = heroText,
                         modifier = Modifier
                             .background(heroText.copy(alpha = 0.14f), MaterialTheme.shapes.small)
+                            .semantics {
+                                contentDescription = "Attendance: " + (julopLabel(it) ?: it)
+                            }
                             .padding(horizontal = 10.dp, vertical = 3.dp),
                     )
                 }
@@ -248,14 +255,27 @@ private fun NextUpCard(model: AppModel) {
                 "Connect your portal account (More tab) to see your day.", heroMuted,
             )
             model.todayHoliday != null -> HeroMessage(
-                "School's closed today: ${model.todayHoliday?.title}.", heroMuted,
+                "School's closed today: ${model.todayHoliday?.title}." + nextSchoolLine(model, today),
+                heroMuted,
             )
-            isWeekend -> HeroMessage("No school today. It's the weekend.", heroMuted)
-            todaySlots.isNotEmpty() -> HeroMessage("No more classes today.", heroMuted)
-            else -> HeroMessage("No classes on the timetable this week.", heroMuted)
+            isWeekend -> HeroMessage("No school today. It's the weekend." + nextSchoolLine(model, today), heroMuted)
+            todaySlots.isNotEmpty() -> HeroMessage(
+                "No more classes today." + nextSchoolLine(model, today), heroMuted,
+            )
+            else -> HeroMessage(
+                "No classes on the timetable this week." + nextSchoolLine(model, today), heroMuted,
+            )
         }
         }
     }
+}
+
+/** "\nNext: Monday 8:45am 10TKC" from the loaded week, or "" when nothing follows. */
+private fun nextSchoolLine(model: AppModel, today: LocalDate): String {
+    val day = model.week?.days?.let { nextSchoolDay(it, today) } ?: return ""
+    val first = day.slots.firstOrNull() ?: return ""
+    val time = first.startTime?.let(::shortTime) ?: ""
+    return "\nNext class: ${day.dayName} $time ${first.subject}".trimEnd()
 }
 
 /** Minutes-until wording for the hero: "in 12 min", "in 1 h 5 min". */
@@ -330,13 +350,16 @@ private fun SlotRow(slot: TimetableSlot, highlight: Boolean) {
             }
         }
         slot.attendanceCode?.let { code ->
-            // Platform badge: the attendance letter in its status color.
+            // Platform badge: the attendance letter in its status color, spoken in full.
             Text(
                 code,
                 style = MaterialTheme.typography.labelLarge,
                 color = attendanceColor(code),
                 modifier = Modifier
                     .background(attendanceColor(code).copy(alpha = 0.14f), CircleShape)
+                    .semantics {
+                        contentDescription = "Attendance: " + (julopLabel(code) ?: code)
+                    }
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
         }

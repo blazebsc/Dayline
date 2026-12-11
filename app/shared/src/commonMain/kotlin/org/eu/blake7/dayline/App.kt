@@ -72,8 +72,18 @@ private val tabs = listOf(
  */
 @Composable
 private fun Shell(model: AppModel, school: School) {
+    // Tabs the school itself disabled (KAMAR UserAccess) are not offered.
+    val visibleTabs = tabs.filter { tab ->
+        val capability = when (tab.screen) {
+            Screen.Timetable -> org.eu.blake7.dayline.core.provider.Capability.Timetable
+            Screen.Calendar -> org.eu.blake7.dayline.core.provider.Capability.Calendar
+            Screen.Notices -> org.eu.blake7.dayline.core.provider.Capability.Notices
+            else -> null
+        }
+        capability == null || school.availability[capability.name] != false
+    }
     // Pushed (non-tab) screens close with system back.
-    BackPressHandler(enabled = model.screen != Screen.More && !tabs.any { it.screen == model.screen }) {
+    BackPressHandler(enabled = model.screen != Screen.More && !visibleTabs.any { it.screen == model.screen }) {
         model.go(Screen.Dashboard)
     }
     // One window background for the whole shell, so the palette reads as a surface.
@@ -86,7 +96,7 @@ private fun Shell(model: AppModel, school: School) {
         // open over the shell, so the bar steps aside while one is up.
         if (model.portalPage == null) {
             NavigationBar(modifier = Modifier.align(Alignment.BottomCenter)) {
-                tabs.forEach { tab ->
+                visibleTabs.forEach { tab ->
                     NavigationBarItem(
                         selected = model.screen == tab.screen,
                         onClick = { model.go(tab.screen) },

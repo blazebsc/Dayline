@@ -47,7 +47,58 @@ class KamarProvider(private val http: HttpClient) : SchoolProvider {
             schoolName = schoolName,
             wsUrl = wsUrl,
             logoUrl = logo?.takeIf { it.startsWith("http") },
+            availability = parseUserAccess(root),
         )
+    }
+
+    /**
+     * The school's UserAccess matrix from GetSettings, read tolerantly: the exact
+     * element shape is school-configured and unverified against a classic account
+     * (see ROADMAP blockers), so any descendant that names a feature command
+     * (GetNotices, GetStudentTimetable, ...) and carries a yes/no signal counts.
+     * Unknown or absent entries simply stay absent, which the UI treats as allowed.
+     */
+    private fun parseUserAccess(root: XmlElement): Map<Capability, Boolean> {
+        val access = findCi(root, "UserAccess") ?: return emptyMap()
+        val out = mutableMapOf<Capability, Boolean>()
+        fun visit(el: XmlElement) {
+            val feature = capabilityOf(el.attr("Command") ?: el.attr("Name") ?: el.tag)
+            if (feature != null && feature !in out) {
+                parseEnabled(el)?.let { out[feature] = it }
+            }
+            el.children.forEach { visit(it) }
+        }
+        visit(access)
+        return out
+    }
+
+    private fun capabilityOf(raw: String): Capability? {
+        val name = raw.removePrefix("Get").lowercase()
+        return when {
+            name.contains("notice") -> Capability.Notices
+            name.contains("timetable") -> Capability.Timetable
+            name.contains("calendar") || name.contains("event") -> Capability.Calendar
+            name.contains("attendance") || name.contains("absence") -> Capability.Attendance
+            name.contains("ncea") || name.contains("result") -> Capability.Ncea
+            else -> null
+        }
+    }
+
+    private fun parseEnabled(el: XmlElement): Boolean? {
+        val signal = el.attr("Enabled") ?: el.attr("Allowed") ?: el.attr("Access") ?: el.attr("Value")
+            ?: el.child("Enabled")?.text ?: el.child("Allowed")?.text ?: el.text
+        return when (signal.trim().uppercase()) {
+            "YES", "TRUE", "1", "Y", "ALLOWED" -> true
+            "NO", "FALSE", "0", "N", "DENIED" -> false
+            else -> null
+        }
+    }
+
+    /** First descendant (or self) whose tag matches ignoring case. */
+    private fun findCi(el: XmlElement, tag: String): XmlElement? {
+        if (el.tag.equals(tag, ignoreCase = true)) return el
+        for (c in el.children) findCi(c, tag)?.let { return it }
+        return null
     }
 
     override suspend fun logon(school: School, credentials: Credentials): PortalSession {

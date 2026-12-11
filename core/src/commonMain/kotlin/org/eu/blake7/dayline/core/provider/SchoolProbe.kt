@@ -36,6 +36,7 @@ class SchoolProbe(
                 providerType = org.eu.blake7.dayline.core.model.ProviderType.KAMAR_WS,
                 wsUrl = kamarResult.wsUrl,
                 logoUrl = kamarResult.logoUrl,
+                availability = kamarResult.availability.entries.associate { (cap, on) -> cap.name to on },
             )
         }
         val rssResult = runCatching { public.probe(base) }.getOrNull()

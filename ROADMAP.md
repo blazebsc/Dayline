@@ -28,7 +28,7 @@ public notices feed and shows real notices. Schools can be switched or reset lat
 - Verified against a real Freyberg student account on an emulator: sign in once, the
   week, attendance and credits load; the session survives app restarts
 - KAMAR WS notices/calendar/timetable for classic-hosted schools, availability matrix
-  from `GetSettings` gates visible features (still to do)
+  from `GetSettings` gates visible features (shipped defensively: tolerant parser, tabs hide only on explicit false; still unverified against a real classic account, see blockers)
 
 ## Phase 3: Depth
 - Attendance: week summary from the JULOP codes (shipped) plus absence statistics
@@ -42,7 +42,8 @@ public notices feed and shows real notices. Schools can be switched or reset lat
   awards page is needed before its parser can be written honestly.
 - Calendar events and assessments (done: month view with navigation on the Calendar
   tab, parsed from the portal's month grid, verified against a real session).
-  School-day awareness (term dates, open/closed) still to do.
+  School-day awareness (done: the dashboard names the next class day across
+  weekends, holidays and gaps in the loaded week).
 - Searchable notices history (done: the local cache now accumulates, deduped and
   newest first, with a search field on the notices tab)
 
@@ -63,7 +64,8 @@ public notices feed and shows real notices. Schools can be switched or reset lat
 - Open-source packaging: CI builds (done: GitHub Actions runs core tests and the
   Android debug build) and signed release builds (done: local keystore wired via
   `keystore/keystore.properties`, gitignored — swap both for a distribution keystore
-  when publishing). LICENSE still needs the maintainer's licence choice.
+  when publishing). MIT licence added; CI release workflow builds signed-when-configured
+  artifacts on version tags.
 - Caregiver multi-child flow (done, verified against a real caregiver account: the
   Profile Switcher is parsed from the pages already fetched, the More tab switches
   children via the portal's own no-auth-required switch URL and refetches)

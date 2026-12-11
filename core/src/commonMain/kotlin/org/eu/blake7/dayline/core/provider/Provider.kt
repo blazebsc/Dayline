@@ -18,6 +18,8 @@ sealed interface ProbeResult {
         /** For KAMAR_WS: the exact web services endpoint to use. */
         val wsUrl: String? = null,
         val logoUrl: String? = null,
+        /** Per-feature switches the platform itself reported (KAMAR UserAccess). */
+        val availability: Map<Capability, Boolean> = emptyMap(),
     ) : ProbeResult
 
     /** Nothing usable found at this URL (the app can still save it as a portal link). */

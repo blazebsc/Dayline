@@ -1,12 +1,14 @@
 package org.eu.blake7.dayline
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
@@ -16,9 +18,11 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.todayIn
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import org.eu.blake7.dayline.core.model.ProviderType
 import org.eu.blake7.dayline.core.model.PortalAccountList
 import org.eu.blake7.dayline.core.model.Task
@@ -54,10 +58,15 @@ class RemindersWorker(context: Context, params: WorkerParameters) :
             return Result.success() // user turned reminders off in Settings; keep-alive above still ran
         }
         val school = store.loadSchool() ?: return Result.success()
+        val week = store.cachedWeek(school.id)
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        // Exact next-class alarm for ten minutes before it starts; the periodic
+        // digest below stays as the fallback when exact alarms are not granted.
+        scheduleNextClassAlarm(context, week, today)
         val summary = buildSummary(
             tasks = store.loadTasks(),
-            week = store.cachedWeek(school.id),
-            today = Clock.System.todayIn(TimeZone.currentSystemDefault()),
+            week = week,
+            today = today,
         ) ?: return Result.success() // nothing to say
 
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -168,6 +177,74 @@ class RemindersWorker(context: Context, params: WorkerParameters) :
                 ExistingPeriodicWorkPolicy.UPDATE,
                 PeriodicWorkRequestBuilder<RemindersWorker>(15, TimeUnit.MINUTES).build(),
             )
+        }
+
+        /**
+         * (Re)schedule the exact alarm for ten minutes before the next class in
+         * the cached week, replacing any previous one. No-ops when exact alarms
+         * are not granted (Android 12+ needs user approval for them): the 15-minute
+         * digest above still covers reminders then. Runs on every worker pass, so
+         * the alarm always reflects the latest fetched week.
+         */
+        fun scheduleNextClassAlarm(context: Context, week: TimetableWeek?, today: LocalDate) {
+            val manager = context.getSystemService(AlarmManager::class.java) ?: return
+            val intent = Intent(context, ClassReminderReceiver::class.java)
+            val pending = PendingIntent.getBroadcast(
+                context,
+                ClassReminderReceiver.REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val zone = TimeZone.currentSystemDefault()
+            val now = Clock.System.now().toLocalDateTime(zone)
+            val next = findNextSlot(week, today, now.hour * 60 + now.minute) ?: run {
+                manager.cancel(pending)
+                return
+            }
+            val (date, slot) = next
+            val startMinutes = minutesOf(slot.startTime).takeIf { it != Int.MAX_VALUE } ?: run {
+                manager.cancel(pending)
+                return
+            }
+            val triggerMillis = (date.atStartOfDayIn(zone) + startMinutes.minutes - 10.minutes)
+                .toEpochMilliseconds()
+            if (triggerMillis <= Clock.System.now().toEpochMilliseconds()) {
+                manager.cancel(pending)
+                return
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !manager.canScheduleExactAlarms()) return
+            intent.putExtra(ClassReminderReceiver.EXTRA_TITLE, "Next class in 10 minutes")
+            intent.putExtra(
+                ClassReminderReceiver.EXTRA_TEXT,
+                "${slot.subject}" + (slot.room?.let { " in $it" } ?: ""),
+            )
+            val freshPending = PendingIntent.getBroadcast(
+                context,
+                ClassReminderReceiver.REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMillis, freshPending)
+        }
+
+        /** First slot starting after now, scanning today then the week's later days. */
+        private fun findNextSlot(
+            week: TimetableWeek?,
+            today: LocalDate,
+            nowMinutes: Int,
+        ): Pair<LocalDate, org.eu.blake7.dayline.core.model.TimetableSlot>? {
+            val days = week?.days?.sortedBy { it.date } ?: return null
+            for (day in days) {
+                if (day.date < today) continue
+                val slots = day.slots.sortedBy { minutesOf(it.startTime) }
+                val slot = if (day.date == today) {
+                    slots.firstOrNull { minutesOf(it.startTime) > nowMinutes }
+                } else {
+                    slots.firstOrNull()
+                }
+                if (slot != null) return day.date to slot
+            }
+            return null
         }
     }
 }

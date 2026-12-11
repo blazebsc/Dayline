@@ -11,6 +11,12 @@ data class School(
     val providerType: ProviderType,
     val wsUrl: String? = null,
     val logoUrl: String? = null,
+    /**
+     * Per-feature availability from the platform's own settings (KAMAR UserAccess),
+     * keyed by capability name. Absent entries mean "not restricted as far as we
+     * know"; the UI hides a tab only on an explicit false.
+     */
+    val availability: Map<String, Boolean> = emptyMap(),
 )
 
 @Serializable
@@ -312,3 +318,11 @@ data class PortalFormPage(
     val intro: List<PortalBlock> = emptyList(),
     val form: PortalForm? = null,
 )
+
+/**
+ * The next day after [today] that actually has classes, from the loaded weeks.
+ * Weekends and holidays fall out naturally: those days carry no slots. Null when
+ * the loaded data holds no future class day (say, the last week of term).
+ */
+fun nextSchoolDay(days: List<TimetableDay>, today: LocalDate): TimetableDay? =
+    days.filter { it.date > today && it.slots.isNotEmpty() }.minByOrNull { it.date }

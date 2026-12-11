@@ -36,8 +36,9 @@ android {
         applicationId = "org.eu.blake7.dayline"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0"
+        // CI passes -PversionName/-PversionCode from the git tag; local builds keep defaults.
+        versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
+        versionName = (project.findProperty("versionName") as String?) ?: "1.0"
     }
     packaging {
         resources {
