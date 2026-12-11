@@ -136,14 +136,20 @@ fun DashboardScreen(model: AppModel, school: School) {
             Spacer(Modifier.height(20.dp))
             NextUpCard(model)
             if (model.settings.showTasksCard) {
+                Spacer(Modifier.height(24.dp))
+                HorizontalDivider()
                 Spacer(Modifier.height(16.dp))
                 TasksSummaryCard(model)
             }
             if (model.settings.showNoticesCard) {
                 Spacer(Modifier.height(16.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(16.dp))
                 NoticesSummaryCard(model)
             }
             if (model.settings.showPortalCard) {
+                Spacer(Modifier.height(16.dp))
+                HorizontalDivider()
                 Spacer(Modifier.height(16.dp))
                 PortalCard(school)
             }
@@ -217,7 +223,7 @@ private fun NextUpCard(model: AppModel) {
     val heroText = MaterialTheme.colorScheme.onPrimaryContainer
     val heroMuted = heroText.copy(alpha = 0.7f)
 
-    PanelCard(fill = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.extraLarge) {
+    PanelCard(fill = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.extraSmall) {
         Column(Modifier.padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -530,8 +536,12 @@ private fun AttendanceStatsCard(model: AppModel) {
 
 @Composable
 private fun NoticesSummaryCard(model: AppModel) {
-    PanelCard(onClick = { model.go(Screen.Notices) }) {
-        Column(Modifier.padding(16.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable { model.go(Screen.Notices) }
+            .padding(vertical = 4.dp),
+    ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Default.Notifications,
@@ -566,33 +576,33 @@ private fun NoticesSummaryCard(model: AppModel) {
                     }
                 }
             }
-        }
     }
 }
 
 @Composable
 private fun PortalCard(school: School) {
     val openUrl = rememberOpenUrl()
-    PanelCard(onClick = { openUrl(school.portalUrl) }) {
-        Row(
-            Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Portal access", style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    school.portalUrl.removePrefix("https://"),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Icon(
-                Icons.Default.KeyboardArrowRight,
-                contentDescription = "Open school portal",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { openUrl(school.portalUrl) }
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Portal access", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                school.portalUrl.removePrefix("https://"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        Icon(
+            Icons.Default.KeyboardArrowRight,
+            contentDescription = "Open school portal",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -749,8 +759,12 @@ fun ResultsScreen(model: AppModel) {
 private fun TasksSummaryCard(model: AppModel) {
     val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
     val open = model.tasks.filter { !it.done }.sortedWith(compareBy(nullsLast()) { it.due })
-    PanelCard(onClick = { model.go(Screen.Tasks) }) {
-        Column(Modifier.padding(16.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable { model.go(Screen.Tasks) }
+            .padding(vertical = 4.dp),
+    ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Default.List,
@@ -802,7 +816,6 @@ private fun TasksSummaryCard(model: AppModel) {
                     )
                 }
             }
-        }
     }
 }
 
@@ -1028,7 +1041,9 @@ fun TimetableScreen(model: AppModel, school: School) {
                         ) {
                             items(week.days, key = { it.date.toString() }) { day ->
                                 DayCard(day)
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(8.dp))
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                Spacer(Modifier.height(8.dp))
                             }
                         }
                     }
@@ -1064,8 +1079,7 @@ private fun WeekHeader(model: AppModel, weekNumber: Int?, prev: Int?, next: Int?
 @Composable
 private fun DayCard(day: org.eu.blake7.dayline.core.model.TimetableDay) {
     val today: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
-    PanelCard(fill = if (day.date == today) MaterialTheme.colorScheme.primaryContainer else null) {
-        Column(Modifier.padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(day.dayName, style = MaterialTheme.typography.titleMedium)
                 if (day.date == today) {
@@ -1097,7 +1111,6 @@ private fun DayCard(day: org.eu.blake7.dayline.core.model.TimetableDay) {
                     Spacer(Modifier.height(4.dp))
                 }
             }
-        }
     }
 }
 
@@ -1957,22 +1970,20 @@ fun ScreenScaffold(
     content: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleLarge,
-                )
-                Spacer(Modifier.weight(1f))
-                actions()
-            }
-            HorizontalDivider()
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            Spacer(Modifier.weight(1f))
+            actions()
         }
+        HorizontalDivider()
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier
