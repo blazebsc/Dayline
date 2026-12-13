@@ -143,6 +143,8 @@ class AppModel : PortalPagesModel(
      * Saved portal logins (school.kiwi). Several accounts can live side by side on a
      * shared device; each keeps its own session, so switching signs nobody out.
      */
+    override val hasAnyAccount: Boolean get() = accounts.isNotEmpty()
+
     var accounts by mutableStateOf<List<PortalAccount>>(emptyList())
         private set
     var activeAccountId by mutableStateOf<String?>(null)

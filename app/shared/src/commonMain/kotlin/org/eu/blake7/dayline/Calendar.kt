@@ -87,7 +87,11 @@ fun CalendarScreen(model: AppModel, school: School) {
                         EmptyState(
                             icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
                             title = "No calendar",
-                            body = "The calendar could not be loaded.",
+                            body = if ((model.calendarState as? LoadState.Error)?.expired == true) {
+                                "Sign in again to load the calendar."
+                            } else {
+                                "The calendar could not be loaded."
+                            },
                         ) {}
                     } else {
                         MonthHeader(model, cal.year, cal.month, cal.prevMonth, cal.nextMonth)

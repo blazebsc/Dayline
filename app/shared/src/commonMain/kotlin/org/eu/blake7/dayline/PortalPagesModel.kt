@@ -27,6 +27,8 @@ abstract class PortalPagesModel(
 ) {
     abstract val school: School?
     abstract val webSession: CookieSession?
+    /** Whether any login is saved (decides the no-session error wording). */
+    protected abstract val hasAnyAccount: Boolean
     abstract val results: List<NceaResultSection>
     protected abstract fun sessionExpired(schoolId: String)
 
@@ -72,9 +74,18 @@ abstract class PortalPagesModel(
     var portalSubmitState by mutableStateOf<LoadState>(LoadState.Idle)
         private set
 
+    /** Shown when a page is opened with no live login: expired session, or never signed in. */
+    private fun sessionGoneError(): LoadState.Error = LoadState.Error(
+        if (hasAnyAccount) "Portal session expired." else "Sign in on the More tab to load this page.",
+        expired = true,
+    )
+
     private fun loadPortalFormPage(path: String) {
         val s = school ?: return
-        val cookieSession = webSession ?: return
+        val cookieSession = webSession ?: run {
+            portalBlocksState = sessionGoneError()
+            return
+        }
         scope.launch {
             portalBlocksState = LoadState.Loading
             portalBlocksState = try {
@@ -113,7 +124,10 @@ abstract class PortalPagesModel(
 
     private fun loadPortalBlocks(path: String) {
         val s = school ?: return
-        val cookieSession = webSession ?: return
+        val cookieSession = webSession ?: run {
+            portalBlocksState = sessionGoneError()
+            return
+        }
         scope.launch {
             portalBlocksState = LoadState.Loading
             portalBlocksState = try {
@@ -139,7 +153,10 @@ abstract class PortalPagesModel(
 
     private fun loadAbsenceForm() {
         val s = school ?: return
-        val cookieSession = webSession ?: return
+        val cookieSession = webSession ?: run {
+            absenceState = sessionGoneError()
+            return
+        }
         scope.launch {
             absenceState = LoadState.Loading
             absenceState = try {
@@ -207,7 +224,10 @@ abstract class PortalPagesModel(
         showAllResults = all
         if (all && allResults.isEmpty() && allResultsState != LoadState.Loading) {
             val s = school ?: return
-            val cookieSession = webSession ?: return
+            val cookieSession = webSession ?: run {
+                allResultsState = sessionGoneError()
+                return
+            }
             scope.launch {
                 allResultsState = LoadState.Loading
                 allResultsState = try {

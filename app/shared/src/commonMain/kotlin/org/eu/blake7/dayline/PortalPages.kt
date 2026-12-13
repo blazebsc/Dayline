@@ -480,6 +480,10 @@ fun AbsenceReportScreen(model: AppModel) {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         Spacer(Modifier.height(8.dp))
                     }
+                    if ((model.absenceState as? LoadState.Error)?.expired == true) {
+                        ExpiredSignInRow(model)
+                        Spacer(Modifier.height(12.dp))
+                    }
                     val form = model.absenceForm
                     if (model.absenceSubmitState == LoadState.Ready) {
                         PanelCard(fill = MaterialTheme.colorScheme.primaryContainer) {

@@ -311,7 +311,11 @@ fun TimetableScreen(model: AppModel, school: School) {
                         EmptyState(
                             icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
                             title = "No week loaded",
-                            body = "The portal returned no timetable for this week.",
+                            body = if ((model.weekState as? LoadState.Error)?.expired == true) {
+                                "Sign in again to load your week."
+                            } else {
+                                "The portal returned no timetable for this week."
+                            },
                         ) {}
                     } else {
                         WeekHeader(model, week.weekNumber, week.prevWeek, week.nextWeek)

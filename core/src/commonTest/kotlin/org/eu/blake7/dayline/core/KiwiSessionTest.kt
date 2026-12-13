@@ -415,6 +415,71 @@ class KiwiSessionTest {
     }
 
     @Test
+    fun caregiverDetailTableParsing() {
+        val html = """<html><body><main><div class="tab-pane fade show active">
+<table class="table sk_table caregiver-table mb-4">
+<thead>
+<tr class="sk_thead">
+<th colspan="2"><b>Residence A Details</b></th>
+</tr>
+</thead>
+<tbody>
+<tr class="sk_thead">
+<th class="single-border" width="20%"><b>Caregiver Title</b></th>
+<td>
+Mr &amp; Mrs Carlyon
+</td>
+</tr>
+<tr class="sk_thead">
+<th width="20%"><b>Caregiver Salutation</b></th>
+<td>
+Mr B &amp; Mrs K Carlyon
+</td>
+</tr>
+<tr class="sk_thead">
+<th width="20%"><b>Phone (Landline)</b></th>
+<td>021 031 4754</td>
+</tr>
+<tr class="sk_thead">
+<th width="20%"><b>Email</b></th>
+<td>kaycarlyon@hotmail.com</td>
+</tr>
+<tr class="sk_thead">
+<th width="20%"><b>Physical Address</b></th>
+<td>
+<div>29 Ihle Street</div>
+<div></div>
+<div>Terrace End</div>
+<div>Palmerston North</div>
+<div>4410</div>
+<div>
+<p class="text-muted">New Zealand</p>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div></main></body></html>"""
+        val blocks = parsePortalBlocks(html)
+        assertEquals(2, blocks.size)
+        assertEquals(
+            "Residence A Details",
+            (blocks[0] as org.eu.blake7.dayline.core.model.PortalBlock.Heading).text,
+        )
+        val table = blocks[1] as org.eu.blake7.dayline.core.model.PortalBlock.Table
+        assertEquals(5, table.rows.size)
+        assertEquals("Caregiver Title", table.rows[0][0].text)
+        assertEquals("Mr & Mrs Carlyon", table.rows[0][1].text)
+        assertEquals("Mr B & Mrs K Carlyon", table.rows[1][1].text)
+        assertEquals("021 031 4754", table.rows[2][1].text)
+        // Multi-line address cells keep their line breaks as spaces, not mashups.
+        assertEquals(
+            "29 Ihle Street Terrace End Palmerston North 4410 New Zealand",
+            table.rows[4][1].text,
+        )
+    }
+
+    @Test
     fun studentDetailsParsing() {
         val html = """<html><body><table>
 <tr><th>NSN</th><td>123456789</td></tr>

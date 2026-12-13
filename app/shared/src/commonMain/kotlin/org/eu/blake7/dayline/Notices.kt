@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -78,7 +79,7 @@ fun NoticesScreen(model: AppModel, school: School) {
                         }
                         if (model.notices.isEmpty()) {
                             EmptyState(
-                                icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
+                                icon = { Icon(Icons.Default.Notifications, contentDescription = null) },
                                 title = "No notices",
                                 body = when {
                                     model.noticeQuery.isNotBlank() ->

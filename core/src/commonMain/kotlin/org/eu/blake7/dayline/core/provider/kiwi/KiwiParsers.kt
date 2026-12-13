@@ -520,6 +520,20 @@ private fun parsePortalForm(form: org.eu.blake7.dayline.core.provider.XmlElement
  * whose data rows carry the label in th and the value in td (medical, caregiver).
  * Both reduce to a header line (when present) and cell rows in document order.
  */
+/**
+ * Cell text with block children (address lines in divs) separated by spaces,
+ * instead of mashed together by flat concatenation.
+ */
+private fun cellText(el: org.eu.blake7.dayline.core.provider.XmlElement): String {
+    val blocks = el.children.filter { it.tag == "div" || it.tag == "p" || it.tag == "br" }
+    return if (blocks.size > 1) {
+        (listOf(el.text) + el.children.map { it.allText() }).joinToString(" ") { it.trim() }
+            .replace(Regex("\\s+"), " ").trim()
+    } else {
+        el.allText().trim()
+    }
+}
+
 private fun collectTable(table: org.eu.blake7.dayline.core.provider.XmlElement, out: MutableList<PortalBlock>) {
     val rows = table.all(tag = "tr").mapNotNull { r ->
         val cells = r.children.filter { it.tag == "th" || it.tag == "td" }
@@ -556,7 +570,7 @@ private fun collectTable(table: org.eu.blake7.dayline.core.provider.XmlElement, 
                 if (text.isNotEmpty()) out.add(PortalBlock.Heading(text))
             }
             else -> pending.add(cells.map { c ->
-                PortalCell(c.allText().trim(), c.first(tag = "a")?.attr("href"))
+                PortalCell(cellText(c), c.first(tag = "a")?.attr("href"))
             })
         }
     }

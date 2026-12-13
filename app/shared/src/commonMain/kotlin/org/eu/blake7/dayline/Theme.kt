@@ -13,15 +13,13 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.eu.blake7.dayline.core.model.ThemeMode
 
 /**
- * Editorial Material: platform serif for display and headlines, the system sans
- * for everything else, sharp corners, hairline rules. Colours follow the
+ * Editorial Material: sharp corners, hairline rules, system font for all text. Colours follow the
  * wallpaper when the user leaves dynamic colour on; the fallback below is the
  * house palette (paper, ink, deep green, amber) for when they turn it off.
  */
@@ -90,29 +88,26 @@ private val DarkColors = darkColorScheme(
     onErrorContainer = Color(0xFFFADBD7),
 )
 
-/** Serif carries every headline; letter-spaced semibold labels act as section markers. */
-private val EditorialTypography = Typography(
+/** System font throughout (the platform default, following the user font setting);
+ *  weight, size and letter-spaced labels carry the hierarchy. */
+private val SystemTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.Bold,
         fontSize = 44.sp,
         lineHeight = 48.sp,
         letterSpacing = (-0.5).sp,
     ),
     headlineMedium = TextStyle(
-        fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 28.sp,
         lineHeight = 32.sp,
     ),
     headlineSmall = TextStyle(
-        fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 24.sp,
         lineHeight = 28.sp,
     ),
     titleLarge = TextStyle(
-        fontFamily = FontFamily.Serif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 24.sp,
@@ -141,7 +136,7 @@ fun DaylineTheme(
         ?: if (darkTheme) DarkColors else LightColors
     MaterialExpressiveTheme(
         colorScheme = scheme,
-        typography = EditorialTypography,
+        typography = SystemTypography,
         motionScheme = MotionScheme.expressive(),
         // Sharper than stock M3: print-like, not pill-like.
         shapes = Shapes(
