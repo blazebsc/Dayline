@@ -181,15 +181,6 @@ data class PortalAccountList(
     val activeId: String? = null,
 )
 
-@Serializable
-enum class UserRole { STUDENT, PARENT }
-
-@Serializable
-data class UserProfile(
-    val role: UserRole,
-    val displayName: String = "",
-)
-
 /** One period's attendance code (JULOP letter) for a day. */
 @Serializable
 data class PeriodAttendance(
@@ -313,6 +304,15 @@ sealed interface FormField {
     val name: String
 }
 
+/** "HH:mm" → minutes since midnight; null/unparsable sorts last (Int.MAX_VALUE). */
+fun minutesOf(hhmm: String?): Int {
+    if (hhmm == null) return Int.MAX_VALUE
+    val parts = hhmm.split(":")
+    val h = parts.getOrNull(0)?.toIntOrNull() ?: return Int.MAX_VALUE
+    val m = parts.getOrNull(1)?.toIntOrNull() ?: return Int.MAX_VALUE
+    return h * 60 + m
+}
+
 /** A portal page split at its form: content before it, and the form itself. */
 data class PortalFormPage(
     val intro: List<PortalBlock> = emptyList(),
@@ -338,13 +338,6 @@ fun nextClassSlot(
     today: LocalDate,
     nowMinutes: Int,
 ): Pair<LocalDate, TimetableSlot>? {
-    fun minutesOf(hhmm: String?): Int {
-        if (hhmm == null) return Int.MAX_VALUE
-        val parts = hhmm.split(":")
-        val h = parts.getOrNull(0)?.toIntOrNull() ?: return Int.MAX_VALUE
-        val m = parts.getOrNull(1)?.toIntOrNull() ?: return Int.MAX_VALUE
-        return h * 60 + m
-    }
     val days = week?.days?.sortedBy { it.date } ?: return null
     for (day in days) {
         if (day.date < today) continue

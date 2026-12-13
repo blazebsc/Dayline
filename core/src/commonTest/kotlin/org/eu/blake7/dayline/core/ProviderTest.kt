@@ -219,11 +219,11 @@ class ProviderTest {
         store.saveSchool(school)
         assertEquals(school, store.loadSchool())
 
-        store.saveProfile(org.eu.blake7.dayline.core.model.UserProfile(org.eu.blake7.dayline.core.model.UserRole.STUDENT))
-        assertEquals(
-            org.eu.blake7.dayline.core.model.UserRole.STUDENT,
-            store.loadProfile()!!.role,
+        store.saveSettings(
+            org.eu.blake7.dayline.core.model.AppSettings(startScreen = "Timetable", remindersEnabled = false),
         )
+        assertEquals("Timetable", store.loadSettings().startScreen)
+        assertEquals(false, store.loadSettings().remindersEnabled)
 
         store.saveCredentials(school.id, Credentials("bob", "s3cret"))
         assertEquals("s3cret", store.loadCredentials(school.id)!!.password)

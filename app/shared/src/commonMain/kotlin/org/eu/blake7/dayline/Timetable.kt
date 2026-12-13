@@ -1,0 +1,437 @@
+package org.eu.blake7.dayline
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import kotlin.time.Clock
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+import org.eu.blake7.dayline.core.model.AttendanceSummary
+import org.eu.blake7.dayline.core.model.School
+import org.eu.blake7.dayline.core.model.TimetableSlot
+import org.eu.blake7.dayline.core.model.julopLabel
+
+/** Minutes since midnight for a slot, unparsable times sort last. */
+internal fun slotMinutes(slot: TimetableSlot): Int =
+    slot.startTime?.let { minutesOf(it) } ?: Int.MAX_VALUE
+
+
+
+
+
+@Composable
+private fun SlotRow(slot: TimetableSlot, highlight: Boolean) {
+    Row(
+        Modifier.height(IntrinsicSize.Min),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Fixed-width departure column keeps every station aligned inline.
+        Text(
+            slot.startTime?.let(::shortTime) ?: "",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(64.dp),
+        )
+        // The line: a station dot, then track down to the next dot.
+        Column(
+            Modifier.padding(horizontal = 10.dp).fillMaxHeight(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                Modifier
+                    .size(10.dp)
+                    .background(
+                        if (slot.attendanceCode != null) {
+                            attendanceColor(slot.attendanceCode!!)
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                        CircleShape,
+                    ),
+            )
+            Box(
+                Modifier
+                    .width(3.dp)
+                    .weight(1f)
+                    .background(MaterialTheme.colorScheme.outlineVariant, CircleShape),
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            if (slot.period.isNotBlank()) {
+                Text(
+                    slot.period,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                slot.subject,
+                style = if (highlight) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
+            )
+            val where = listOfNotNull(slot.room, slot.teacher).joinToString(" · ")
+            if (where.isNotBlank()) {
+                Text(
+                    where,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        slot.attendanceCode?.let { code ->
+            // Platform badge: the attendance letter in its status color, spoken in full.
+            Text(
+                code,
+                style = MaterialTheme.typography.labelLarge,
+                color = attendanceColor(code),
+                modifier = Modifier
+                    .background(attendanceColor(code).copy(alpha = 0.14f), CircleShape)
+                    .semantics {
+                        contentDescription = "Attendance: " + (julopLabel(code) ?: code)
+                    }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+
+internal fun minutesOf(hhmm: String): Int? {
+    val parts = hhmm.split(":")
+    val h = parts.getOrNull(0)?.toIntOrNull() ?: return null
+    val m = parts.getOrNull(1)?.toIntOrNull() ?: return null
+    return h * 60 + m
+}
+
+
+/** "08:45" → "8:45am", the way students read times. */
+internal fun shortTime(hhmm: String): String {
+    val minutes = minutesOf(hhmm) ?: return hhmm
+    val h24 = minutes / 60
+    val m = minutes % 60
+    val am = h24 < 12
+    val h12 = when {
+        h24 == 0 -> 12
+        h24 > 12 -> h24 - 12
+        else -> h24
+    }
+    return if (m == 0) "$h12${if (am) "am" else "pm"}" else "$h12:${m.toString().padStart(2, '0')}${if (am) "am" else "pm"}"
+}
+
+
+/** Week attendance as human words: "18 present · 2 late · 1 unjustified · 21 periods". */
+private fun attendanceLine(s: AttendanceSummary): String {
+    val parts = listOf(
+        s.present.takeIf { it > 0 }?.let { "$it present" },
+        s.late.takeIf { it > 0 }?.let { "$it late" },
+        s.justified.takeIf { it > 0 }?.let { "$it justified" },
+        s.unjustified.takeIf { it > 0 }?.let { "$it unjustified" },
+        s.other.takeIf { it > 0 }?.let { "$it other" },
+        s.unmarked.takeIf { it > 0 }?.let { "$it unmarked" },
+    ).filterNotNull()
+    return if (parts.isEmpty()) {
+        "No attendance marked."
+    } else {
+        (parts + "${s.periods} periods").joinToString(" · ")
+    }
+}
+
+
+
+
+
+@Composable
+private fun AttendanceWeekCard(summary: AttendanceSummary) {
+    PanelCard(Modifier.padding(horizontal = 16.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Attendance this week", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                attendanceLine(summary),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+
+
+
+
+/**
+ * Absence statistics over the last weeks (the portal has no stats page, so this is
+ * aggregated from the JULOP codes across the weeks Dayline has fetched).
+ */
+@Composable
+private fun AttendanceStatsCard(model: AppModel) {
+    PanelCard(Modifier.padding(horizontal = 16.dp)) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Absences", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            when (model.attendanceStatsState) {
+                LoadState.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        "Checking the last weeks…",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                LoadState.Ready -> {
+                    val stats = model.attendanceStats
+                    if (stats == null || stats.periods == 0) {
+                        Text(
+                            "No marked periods in the weeks checked.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Text(
+                            attendanceLine(stats),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            "Across the last ${model.attendanceStatsWeeks} week" +
+                                if (model.attendanceStatsWeeks == 1) "" else "s",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                else -> {
+                    (model.attendanceStatsState as? LoadState.Error)?.let {
+                        Text(
+                            it.message,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        if (it.expired) ExpiredSignInRow(model)
+                    }
+                    TextButton(onClick = { model.loadAttendanceSummary() }) {
+                        Text("Check the last 10 weeks")
+                    }
+                    TextButton(onClick = { model.openPortalPage(PortalPagesModel.PortalPage.Absence) }) {
+                        Text("Report an absence")
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+
+
+
+@Composable
+fun TimetableScreen(model: AppModel, school: School) {
+    LaunchedEffect(school.id) { model.refreshWeek() }
+    ScreenScaffold(
+        title = "Timetable",
+        actions = {
+            if (model.week != null) {
+                IconButton(onClick = { model.refreshWeek() }) {
+                    Icon(Icons.Default.Refresh, contentDescription = "Refresh timetable")
+                }
+            }
+        },
+    ) {
+        when (model.weekState) {
+            LoadState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            LoadState.Idle -> {
+                val openUrl = rememberOpenUrl()
+                EmptyState(
+                    icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
+                    title = "Not connected",
+                    body = "Connect your portal account from the More tab to load your week.",
+                ) {
+                    OutlinedButton(onClick = { openUrl(school.portalUrl) }) { Text("Open the portal") }
+                }
+            }
+            else -> {
+                val error = (model.weekState as? LoadState.Error)?.message
+                val week = model.week
+                Column(Modifier.fillMaxWidth()) {
+                    error?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                    }
+                    if ((model.weekState as? LoadState.Error)?.expired == true) {
+                        Row(Modifier.padding(horizontal = 16.dp)) { ExpiredSignInRow(model) }
+                    }
+                    if (week == null || week.days.isEmpty()) {
+                        EmptyState(
+                            icon = { Icon(Icons.Default.DateRange, contentDescription = null) },
+                            title = "No week loaded",
+                            body = "The portal returned no timetable for this week.",
+                        ) {}
+                    } else {
+                        WeekHeader(model, week.weekNumber, week.prevWeek, week.nextWeek)
+                        val summary = AttendanceSummary.ofWeek(week)
+                        if (summary.periods > 0) {
+                            AttendanceWeekCard(summary)
+                            Spacer(Modifier.height(12.dp))
+                            AttendanceStatsCard(model)
+                            Spacer(Modifier.height(12.dp))
+                        }
+                        val listState = rememberLazyListState()
+                        // Open on today, when today is in the loaded week.
+                        LaunchedEffect(week.weekNumber) {
+                            val w = week
+                            if (model.viewingCurrentWeek && w != null) {
+                                val idx = w.days.indexOfFirst {
+                                    it.date == Clock.System.todayIn(TimeZone.currentSystemDefault())
+                                }
+                                if (idx > 0) listState.scrollToItem(idx)
+                            }
+                        }
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                        ) {
+                            items(week.days, key = { it.date.toString() }) { day ->
+                                DayCard(day)
+                                Spacer(Modifier.height(8.dp))
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                Spacer(Modifier.height(8.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+
+
+
+@Composable
+private fun WeekHeader(model: AppModel, weekNumber: Int?, prev: Int?, next: Int?) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = { prev?.let(model::showWeek) }, enabled = prev != null) {
+            Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Previous week")
+        }
+        Spacer(Modifier.weight(1f))
+        Text(
+            weekNumber?.let { "Week $it" } ?: "This week",
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Spacer(Modifier.weight(1f))
+        IconButton(onClick = { next?.let(model::showWeek) }, enabled = next != null) {
+            Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Next week")
+        }
+    }
+}
+
+
+
+
+
+@Composable
+private fun DayCard(day: org.eu.blake7.dayline.core.model.TimetableDay) {
+    val today: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(day.dayName, style = MaterialTheme.typography.titleMedium)
+                if (day.date == today) {
+                    Spacer(Modifier.width(8.dp))
+                    AssistChip(onClick = {}, label = { Text("Today") })
+                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    formatDateShort(day.date),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (day.date == today) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+            }
+            if (day.slots.isEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "No classes",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Spacer(Modifier.height(8.dp))
+                day.slots.forEach { slot ->
+                    SlotRow(slot, highlight = false)
+                    Spacer(Modifier.height(4.dp))
+                }
+            }
+    }
+}
+
+
+
+
+
+/** Attendance status colors from the scheme: primary present, tertiary late, error unjustified. */
+@Composable
+internal fun attendanceColor(code: String): Color = when (code.uppercase()) {
+    "P" -> MaterialTheme.colorScheme.primary
+    "L" -> MaterialTheme.colorScheme.tertiary
+    "U", "X" -> MaterialTheme.colorScheme.error
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
+}
+
+// ---- portal pages, rendered natively ----------------------------------------

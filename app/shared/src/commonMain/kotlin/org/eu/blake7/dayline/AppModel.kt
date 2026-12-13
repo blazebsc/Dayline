@@ -43,6 +43,9 @@ import org.eu.blake7.dayline.core.storage.SchoolStore
 import org.eu.blake7.dayline.core.storage.createKVStore
 import org.eu.blake7.dayline.core.storage.createSecureStore
 
+/** Screens reference PortalPagesModel.PortalPage; the state itself lives in PortalPagesModel. */
+typealias PortalPage = PortalPagesModel.PortalPage
+
 /** Top-level tabs of the app shell, plus [Tasks], [Results] and [Settings] pushed from cards. */
 enum class Screen(val label: String) {
     Dashboard("Today"),
@@ -82,17 +85,18 @@ sealed interface LoadState {
  * The whole app state for the MVP. One class, compose-observable properties, no DI.
  * Split it when it earns the split.
  */
-class AppModel {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val store = SchoolStore(createKVStore(), createSecureStore())
+class AppModel : PortalPagesModel(
+    KiwiSessionClient(daylineHttpClient()),
+    SchoolStore(createKVStore(), createSecureStore()),
+    CoroutineScope(SupervisorJob() + Dispatchers.Main),
+) {
     private val http = daylineHttpClient()
     private val probe = SchoolProbe(http)
     private val kamar = KamarProvider(http)
     private val public = KiwiPublicProvider(http)
-    private val kiwi = KiwiSessionClient(http)
 
     // ---- persistent app state -------------------------------------------------
-    var school by mutableStateOf<School?>(null)
+    override var school by mutableStateOf<School?>(null)
         private set
 
     /** User choices: theme, wallpaper color, start screen, dashboard, reminders. */
@@ -128,199 +132,6 @@ class AppModel {
     var studentDetails by mutableStateOf<List<Pair<String, String>>>(emptyList())
         private set
 
-    // ---- portal pages rendered natively -----------------------------------------
-
-    /** A portal page opened over the shell: generic tables or the absence form. */
-    sealed interface PortalPage {
-        data class Tables(val title: String, val path: String) : PortalPage
-        data class Form(val title: String, val path: String) : PortalPage
-        data object Absence : PortalPage
-    }
-
-    var portalPage by mutableStateOf<PortalPage?>(null)
-        private set
-    var portalBlocks by mutableStateOf<List<PortalBlock>>(emptyList())
-        private set
-    var portalBlocksState by mutableStateOf<LoadState>(LoadState.Idle)
-        private set
-
-    fun openPortalPage(page: PortalPage) {
-        portalPage = page
-        when (page) {
-            is PortalPage.Tables -> loadPortalBlocks(page.path)
-            is PortalPage.Form -> loadPortalFormPage(page.path)
-            PortalPage.Absence -> loadAbsenceForm()
-        }
-    }
-
-    fun closePortalPage() {
-        portalPage = null
-        portalBlocks = emptyList()
-        portalBlocksState = LoadState.Idle
-        absenceForm = null
-        absenceState = LoadState.Idle
-        absenceSubmitState = LoadState.Idle
-        portalFormPage = null
-        portalSubmitState = LoadState.Idle
-    }
-
-    /** A form page's intro blocks plus its parsed form (null when the page has none). */
-    var portalFormPage by mutableStateOf<PortalFormPage?>(null)
-        private set
-    var portalSubmitState by mutableStateOf<LoadState>(LoadState.Idle)
-        private set
-
-    private fun loadPortalFormPage(path: String) {
-        val s = school ?: return
-        val cookieSession = webSession ?: return
-        scope.launch {
-            portalBlocksState = LoadState.Loading
-            portalBlocksState = try {
-                portalFormPage = kiwi.portalFormPage(s, cookieSession, path)
-                LoadState.Ready
-            } catch (e: SessionExpiredException) {
-                sessionExpired(s.id)
-                LoadState.Error("Portal session expired.", expired = true)
-            } catch (e: Exception) {
-                LoadState.Error("Could not load that page (" + (e::class.simpleName ?: "error") + ")")
-            }
-        }
-    }
-
-    /** Replay a portal form with the values as left on screen, fields untouched included. */
-    fun submitPortalForm(values: Map<String, String>) {
-        val s = school ?: return
-        val cookieSession = webSession ?: return
-        val form = portalFormPage?.form ?: return
-        scope.launch {
-            portalSubmitState = LoadState.Loading
-            portalSubmitState = try {
-                if (kiwi.submitPortalForm(s, cookieSession, form, values)) {
-                    LoadState.Ready
-                } else {
-                    LoadState.Error("The portal did not confirm that. Nothing may have changed; check the portal.")
-                }
-            } catch (e: SessionExpiredException) {
-                sessionExpired(s.id)
-                LoadState.Error("Portal session expired.", expired = true)
-            } catch (e: Exception) {
-                LoadState.Error("Could not submit (" + (e::class.simpleName ?: "error") + ")")
-            }
-        }
-    }
-
-    private fun loadPortalBlocks(path: String) {
-        val s = school ?: return
-        val cookieSession = webSession ?: return
-        scope.launch {
-            portalBlocksState = LoadState.Loading
-            portalBlocksState = try {
-                portalBlocks = kiwi.portalBlocks(s, cookieSession, path)
-                LoadState.Ready
-            } catch (e: SessionExpiredException) {
-                sessionExpired(s.id)
-                LoadState.Error("Portal session expired.", expired = true)
-            } catch (e: Exception) {
-                LoadState.Error("Could not load that page (" + (e::class.simpleName ?: "error") + ")")
-            }
-        }
-    }
-
-    var absenceForm by mutableStateOf<AbsenceForm?>(null)
-        private set
-    var absenceState by mutableStateOf<LoadState>(LoadState.Idle)
-        private set
-    var absenceSubmitState by mutableStateOf<LoadState>(LoadState.Idle)
-        private set
-    var openingDocument by mutableStateOf<String?>(null)
-        private set
-
-    private fun loadAbsenceForm() {
-        val s = school ?: return
-        val cookieSession = webSession ?: return
-        scope.launch {
-            absenceState = LoadState.Loading
-            absenceState = try {
-                absenceForm = kiwi.absenceForm(s, cookieSession)
-                LoadState.Ready
-            } catch (e: SessionExpiredException) {
-                sessionExpired(s.id)
-                LoadState.Error("Portal session expired.", expired = true)
-            } catch (e: Exception) {
-                LoadState.Error("Could not load the absence form (" + (e::class.simpleName ?: "error") + ")")
-            }
-        }
-    }
-
-    /** Submitting talks to the school exactly as the portal does: a real report. */
-    fun submitAbsence(day: String, type: String, reason: String, name: String) {
-        val s = school ?: return
-        val cookieSession = webSession ?: return
-        val form = absenceForm ?: return
-        scope.launch {
-            absenceSubmitState = LoadState.Loading
-            absenceSubmitState = try {
-                if (kiwi.submitAbsence(s, cookieSession, form, day, type, reason, name)) {
-                    LoadState.Ready
-                } else {
-                    LoadState.Error("The portal did not confirm the report. Check the portal or try again.")
-                }
-            } catch (e: SessionExpiredException) {
-                sessionExpired(s.id)
-                LoadState.Error("Portal session expired.", expired = true)
-            } catch (e: Exception) {
-                LoadState.Error("Could not submit (" + (e::class.simpleName ?: "error") + ")")
-            }
-        }
-    }
-
-    /** Fetch a school document (report PDF) and hand it to the platform viewer. */
-    fun downloadDocument(href: String, name: String) {
-        val s = school ?: return
-        val cookieSession = webSession ?: return
-        scope.launch {
-            openingDocument = href
-            try {
-                openDocument(name, kiwi.documentBytes(s, cookieSession, href))
-            } catch (e: Exception) {
-                println("Dayline document failed: ${e::class.simpleName}: ${e.message}")
-            }
-            openingDocument = null
-        }
-    }
-
-    // ---- all results -------------------------------------------------------------
-
-    /** The Results screen's scope: this year's sections or the whole history. */
-    var showAllResults by mutableStateOf(false)
-    var allResults by mutableStateOf<List<NceaResultSection>>(emptyList())
-        private set
-    var allResultsState by mutableStateOf<LoadState>(LoadState.Idle)
-        private set
-
-    val displayResults: List<NceaResultSection>
-        get() = if (showAllResults) allResults else results
-
-    fun setAllResults(all: Boolean) {
-        showAllResults = all
-        if (all && allResults.isEmpty() && allResultsState != LoadState.Loading) {
-            val s = school ?: return
-            val cookieSession = webSession ?: return
-            scope.launch {
-                allResultsState = LoadState.Loading
-                allResultsState = try {
-                    allResults = kiwi.allResults(s, cookieSession)
-                    LoadState.Ready
-                } catch (e: SessionExpiredException) {
-                    sessionExpired(s.id)
-                    LoadState.Error("Portal session expired.", expired = true)
-                } catch (e: Exception) {
-                    LoadState.Error("Could not load all results")
-                }
-            }
-        }
-    }
-
     /** Everything cached locally, for search. */
     var noticeHistory by mutableStateOf<List<Notice>>(emptyList())
         private set
@@ -340,7 +151,7 @@ class AppModel {
     val activeAccount: PortalAccount? get() = accounts.firstOrNull { it.id == activeAccountId }
 
     /** The active account's session: what every authenticated fetch uses. */
-    val webSession: CookieSession? get() = activeAccount?.cookies
+    override val webSession: CookieSession? get() = activeAccount?.cookies
     var week by mutableStateOf<TimetableWeek?>(null)
         private set
     var weekState by mutableStateOf<LoadState>(LoadState.Idle)
@@ -806,7 +617,7 @@ class AppModel {
 
     // ---- official results ---------------------------------------------------------
 
-    var results by mutableStateOf<List<NceaResultSection>>(emptyList())
+    override var results by mutableStateOf<List<NceaResultSection>>(emptyList())
         private set
     var resultsState by mutableStateOf<LoadState>(LoadState.Idle)
         private set
@@ -909,7 +720,7 @@ class AppModel {
         }
     }
 
-    private fun sessionExpired(schoolId: String) {
+    override fun sessionExpired(schoolId: String) {
         scope.launch {
             // The active account's session died (portal timeout). Keep the account so
             // one "sign in again" revives it; fall back to a live login if there is one.

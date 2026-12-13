@@ -11,7 +11,6 @@ import org.eu.blake7.dayline.core.model.PortalAccountList
 import org.eu.blake7.dayline.core.model.School
 import org.eu.blake7.dayline.core.model.Task
 import org.eu.blake7.dayline.core.model.TimetableWeek
-import org.eu.blake7.dayline.core.model.UserProfile
 
 /**
  * Local-first persistence: school config, profile and cached feeds in key-value
@@ -30,14 +29,6 @@ class SchoolStore(
         ?.let { runCatching { json.decodeFromString<School>(it) }.getOrNull() }
 
     fun saveSchool(school: School) = settings.put(KEY_SCHOOL, json.encodeToString(school))
-
-    // ---- profile -------------------------------------------------------------
-
-    fun loadProfile(): UserProfile? = settings.get(KEY_PROFILE)
-        ?.let { runCatching { json.decodeFromString<UserProfile>(it) }.getOrNull() }
-
-    fun saveProfile(profile: UserProfile) =
-        settings.put(KEY_PROFILE, json.encodeToString(profile))
 
     // ---- app settings (theme, start screen, dashboard cards) -------------------
 
@@ -185,7 +176,6 @@ class SchoolStore(
         private const val BUNDLE_FORMAT = "dayline-bundle"
 
         const val KEY_SCHOOL = "school"
-        const val KEY_PROFILE = "profile"
         const val KEY_SETTINGS = "settings"
         const val KEY_CREDENTIALS = "credentials:"
         const val KEY_PORTAL_SESSION = "portalsession:"

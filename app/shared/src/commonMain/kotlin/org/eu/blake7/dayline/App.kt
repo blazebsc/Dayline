@@ -113,9 +113,9 @@ private fun Shell(model: AppModel, school: School) {
 @Composable
 private fun ScreenContent(model: AppModel, school: School) {
     when (model.portalPage) {
-        is AppModel.PortalPage.Tables -> PortalPageScreen(model)
-        is AppModel.PortalPage.Form -> PortalFormScreen(model)
-        AppModel.PortalPage.Absence -> AbsenceReportScreen(model)
+        is PortalPagesModel.PortalPage.Tables -> PortalPageScreen(model)
+        is PortalPagesModel.PortalPage.Form -> PortalFormScreen(model)
+        PortalPagesModel.PortalPage.Absence -> AbsenceReportScreen(model)
         null -> Crossfade(targetState = model.screen, label = "screen") { screen ->
             when (screen) {
                 Screen.Dashboard -> DashboardScreen(model, school)

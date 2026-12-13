@@ -24,6 +24,7 @@ import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import org.eu.blake7.dayline.core.model.ProviderType
+import org.eu.blake7.dayline.core.model.minutesOf
 import org.eu.blake7.dayline.core.model.nextClassSlot
 import org.eu.blake7.dayline.core.model.PortalAccountList
 import org.eu.blake7.dayline.core.model.Task
@@ -132,13 +133,6 @@ class RemindersWorker(context: Context, params: WorkerParameters) :
         }
 
         /** "HH:mm" → minutes since midnight; null/unparsable sorts last. */
-        private fun minutesOf(hhmm: String?): Int {
-            if (hhmm == null) return Int.MAX_VALUE
-            val h = hhmm.substringBefore(':').toIntOrNull() ?: return Int.MAX_VALUE
-            val m = hhmm.substringAfter(':').toIntOrNull() ?: return Int.MAX_VALUE
-            return h * 60 + m
-        }
-
         /**
          * Sessions die from idleness (the portal's server-side timeout), so every
          * hour the worker touches the portal once per saved login. Sessions marked
