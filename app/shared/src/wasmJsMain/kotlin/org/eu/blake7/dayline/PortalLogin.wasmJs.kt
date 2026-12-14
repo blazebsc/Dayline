@@ -31,8 +31,15 @@ actual fun PortalLoginDialog(
     onSession: (CookieSession, String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var cookieText by remember { mutableStateOf("") }
-    val parsed = remember(cookieText) { parseCookieHeaderText(cookieText) }
+    var skValue by remember { mutableStateOf("") }
+    var skcsrfValue by remember { mutableStateOf("") }
+    val openUrl = rememberOpenUrl()
+    val session = remember(skValue, skcsrfValue) {
+        buildMap {
+            cleanCookieValue(skValue, "sk")?.let { put("sk", it) }
+            cleanCookieValue(skcsrfValue, "skcsrf")?.let { put("skcsrf", it) }
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Connect ${school.name}") },
@@ -42,13 +49,25 @@ actual fun PortalLoginDialog(
                     "1. Sign in at your portal in this browser.\n" +
                         "2. Open DevTools (F12) → Application → Cookies for " +
                         "${school.portalUrl.removePrefix("https://")}.\n" +
-                        "3. Paste the sk and skcsrf values below.",
+                        "3. Paste each cookie value into its own box below.",
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
+                TextButton(onClick = { openUrl(school.portalUrl) }) {
+                    Text("Open portal sign-in")
+                }
+                Spacer(Modifier.height(4.dp))
                 OutlinedTextField(
-                    value = cookieText,
-                    onValueChange = { cookieText = it },
-                    label = { Text("sk=...; skcsrf=...") },
+                    value = skValue,
+                    onValueChange = { skValue = it },
+                    label = { Text("sk (session)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = skcsrfValue,
+                    onValueChange = { skcsrfValue = it },
+                    label = { Text("skcsrf (CSRF token)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -63,8 +82,8 @@ actual fun PortalLoginDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = parsed.isNotEmpty(),
-                onClick = { onSession(CookieSession(parsed), null) },
+                enabled = session["sk"] != null,
+                onClick = { onSession(CookieSession(session), null) },
             ) { Text("Connect") }
         },
         dismissButton = {
@@ -74,15 +93,18 @@ actual fun PortalLoginDialog(
     )
 }
 
-/** "a=1; b=2" → {a: 1, b: 2}; same tolerant split as the Android WebView harvest. */
-private fun parseCookieHeaderText(raw: String): Map<String, String> =
-    raw.split(';')
-        .mapNotNull {
-            val idx = it.indexOf('=')
-            if (idx <= 0) null else it.substring(0, idx).trim() to it.substring(idx + 1).trim()
-        }
-        .filter { (k, v) -> k.isNotEmpty() && v.isNotEmpty() }
-        .toMap()
+/**
+ * One pasted cookie value, tidied: surrounding whitespace dropped, a leading
+ * "name=" from a copied cookie line stripped, anything after ';' cut (values
+ * themselves never contain ';'). Null when nothing usable remains.
+ */
+private fun cleanCookieValue(raw: String, name: String): String? {
+    var value = raw.trim().substringBefore(';').trim()
+    if (value.startsWith("$name=", ignoreCase = true)) {
+        value = value.substringAfter('=').trim()
+    }
+    return value.ifEmpty { null }
+}
 
 actual fun clearWebViewCookies() {
     // No WebView: the browser owns its own cookies for the portal origin.
