@@ -120,13 +120,13 @@ class SchoolStore(
      * Cumulative cache of fetched weeks, keyed by the week's first day, the pool the
      * absence statistics aggregate over without re-fetching. Keyed by date, not week
      * number, so year rollover cannot collide.
-     * ponytail: 30-week cap bounds KV growth; enough for any NZ term.
+     * ponytail: 45-week cap bounds KV growth; enough for a full school year.
      */
     fun cacheAttendanceWeek(schoolId: String, week: TimetableWeek) {
         val key = week.days.minOfOrNull { it.date.toString() } ?: return
         val map = cachedAttendanceWeekMap(schoolId).toMutableMap()
         map[key] = week
-        val trimmed = map.entries.sortedBy { it.key }.takeLast(30).associate { it.key to it.value }
+        val trimmed = map.entries.sortedBy { it.key }.takeLast(45).associate { it.key to it.value }
         settings.put("$KEY_WEEKS$schoolId", json.encodeToString(trimmed))
     }
 

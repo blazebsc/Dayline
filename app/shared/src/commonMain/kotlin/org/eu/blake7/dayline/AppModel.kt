@@ -651,14 +651,19 @@ class AppModel : PortalPagesModel(
         private set
     var attendanceStatsWeeks by mutableStateOf(0)
         private set
+    /** True when [attendanceStats] covers the whole year, not just 10 weeks. */
+    var attendanceYearLoaded by mutableStateOf(false)
+        private set
     var attendanceStatsState by mutableStateOf<LoadState>(LoadState.Idle)
         private set
 
     /**
-     * Walk back up to [WEEKS_FOR_STATS] weeks via the portal's own prev-week links and
-     * aggregate the JULOP codes. Already-cached weeks cost no fetch.
+     * Walk back via the portal's own prev-week links and aggregate the JULOP codes:
+     * [WEEKS_FOR_STATS] weeks, or to the end of the chain (week 1) for the full
+     * year when [fullYear]. Already-cached weeks cost no fetch, so repeat loads
+     * are instant.
      */
-    fun loadAttendanceSummary() {
+    fun loadAttendanceSummary(fullYear: Boolean = false) {
         val s = school ?: return
         val cookieSession = webSession ?: return
         scope.launch {
@@ -668,7 +673,7 @@ class AppModel : PortalPagesModel(
                     ?: kiwi.attendanceWeek(s, cookieSession, requestedWeek)
                 store.cacheAttendanceWeek(s.id, cursor)
                 var weeks = listOf(cursor)
-                while (weeks.size < WEEKS_FOR_STATS) {
+                while ((fullYear || weeks.size < WEEKS_FOR_STATS) && weeks.size < MAX_WEEKS) {
                     val prev = cursor.prevWeek ?: break
                     val cached = store.cachedAttendanceWeeks(s.id)
                         .firstOrNull { it.weekNumber == prev }
@@ -682,6 +687,7 @@ class AppModel : PortalPagesModel(
                     acc + AttendanceSummary.ofWeek(w)
                 }
                 attendanceStatsWeeks = weeks.size
+                attendanceYearLoaded = fullYear
                 LoadState.Ready
             } catch (e: SessionExpiredException) {
                 sessionExpired(s.id)
@@ -694,6 +700,8 @@ class AppModel : PortalPagesModel(
 
     private companion object {
         const val WEEKS_FOR_STATS = 10
+        /** Safety bound for the full-year walk (a school year has ≲44 weeks). */
+        const val MAX_WEEKS = 45
     }
 
     /** The /student_details page as label/value rows; a failed parse just stays hidden. */

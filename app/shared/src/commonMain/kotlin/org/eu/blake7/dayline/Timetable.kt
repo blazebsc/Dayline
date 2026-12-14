@@ -254,9 +254,11 @@ private fun AttendanceBarChart(weeks: List<AttendanceSummary>) {
             )
         }
         Row(Modifier.fillMaxWidth()) {
-            values.forEach { v ->
+            // A full year has ~40 bars; label a subset so they stay readable.
+            values.forEachIndexed { i, v ->
+                val show = values.size <= 14 || i == values.lastIndex || (i + 1) % 4 == 0
                 Text(
-                    v?.let { "${it.roundToInt()}%" } ?: "–",
+                    if (show) v?.let { "${it.roundToInt()}%" } ?: "–" else "",
                     Modifier.weight(1f),
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelSmall,
@@ -318,8 +320,12 @@ private fun AttendanceStatsCard(model: AppModel) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            "Across the last ${model.attendanceStatsWeeks} week" +
-                                if (model.attendanceStatsWeeks == 1) "" else "s",
+                            if (model.attendanceYearLoaded) {
+                                "Across the full year · ${model.attendanceStatsWeeks} weeks"
+                            } else {
+                                "Across the last ${model.attendanceStatsWeeks} week" +
+                                    if (model.attendanceStatsWeeks == 1) "" else "s"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -337,6 +343,9 @@ private fun AttendanceStatsCard(model: AppModel) {
                     }
                     TextButton(onClick = { model.loadAttendanceSummary() }) {
                         Text("Check the last 10 weeks")
+                    }
+                    TextButton(onClick = { model.loadAttendanceSummary(fullYear = true) }) {
+                        Text("Check the full year")
                     }
                     TextButton(onClick = { model.openPortalPage(PortalPagesModel.PortalPage.Absence) }) {
                         Text("Report an absence")
