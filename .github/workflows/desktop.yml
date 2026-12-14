@@ -87,12 +87,12 @@ jobs:
         with:
           name: dayline-${{ matrix.label }}
           path: |
-            app/desktopApp/build/compose/binaries/main-release/**/*.deb
-            app/desktopApp/build/compose/binaries/main-release/**/*.rpm
-            app/desktopApp/build/compose/binaries/main-release/**/*.AppImage
-            app/desktopApp/build/compose/binaries/main-release/**/*.exe
-            app/desktopApp/build/compose/binaries/main-release/**/*.msi
-            app/desktopApp/build/compose/binaries/main-release/**/*.dmg
+            app/desktopApp/build/compose/binaries/main-release/**/dayline_*.deb
+            app/desktopApp/build/compose/binaries/main-release/**/dayline-*.rpm
+            app/desktopApp/build/compose/binaries/main-release/**/Dayline-*.AppImage
+            app/desktopApp/build/compose/binaries/main-release/**/Dayline-*.exe
+            app/desktopApp/build/compose/binaries/main-release/**/Dayline-*.msi
+            app/desktopApp/build/compose/binaries/main-release/**/Dayline-*.dmg
           if-no-files-found: error
 
   release:
