@@ -91,7 +91,13 @@ actual fun PortalLoginDialog(
             Column(Modifier.fillMaxWidth()) {
                 SwingPanel(
                     factory = {
-                        val client = cefClient()
+                        // CEF init failure must never take the app down: fall
+                        // back to the paste-cookies dialog instead.
+                        val client = runCatching { cefClient() }.getOrNull()
+                        if (client == null) {
+                            SwingUtilities.invokeLater { usePaste = true }
+                            return@SwingPanel javax.swing.JPanel()
+                        }
                         val browser = client.createBrowser(
                             school.portalUrl.trimEnd('/') + "/",
                             true,
@@ -136,9 +142,14 @@ private fun cefClient(): CefClient {
     // Linux/macOS only loadLibrary("cef") (libcef) itself — libjcef, which
     // holds the JNI entry points, is never loaded there, so preload both by
     // absolute path first (verified: getInstance then succeeds).
-    val cefDir = System.getProperty("java.library.path")
+    val cefDir = (System.getProperty("java.library.path")
         .split(File.pathSeparator)
-        .map { File(it) }
+        .map { File(it) } +
+        // Dev-run fallbacks if the launcher path arg is wrong/absent.
+        listOf(
+            File(System.getProperty("user.dir"), "app/desktopApp/build/cef-natives"),
+            File(System.getProperty("user.dir"), "build/cef-natives"),
+        ))
         .firstOrNull { dir ->
             listOf("libjcef.so", "libjcef.dll", "libjcef.dylib", "jcef.dll")
                 .any { File(dir, it).exists() }

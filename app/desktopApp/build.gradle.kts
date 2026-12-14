@@ -104,11 +104,18 @@ tasks.configureEach {
     }
 }
 
-// Dev-run mirror of the distributable java.library.path below.
+// Dev-run mirror of the distributable java.library.path below. The packaged
+// launcher's -Djava.library.path=$APPDIR/cef leaks into the run task (Compose
+// shares nativeDistributions jvmArgs with run), where $APPDIR never expands
+// and CEF dies with UnsatisfiedLinkError. Swap it at execution time.
 tasks.withType<JavaExec>().configureEach {
     if (name == "run") {
         dependsOn(extractCefNatives)
-        jvmArgs("-Djava.library.path=${cefNativesDir.get().asFile.absolutePath}")
+        doFirst {
+            val exec = this as JavaExec
+            exec.jvmArgs = exec.jvmArgs.filter { !it.contains("\$APPDIR") } +
+                "-Djava.library.path=${cefNativesDir.get().asFile.absolutePath}"
+        }
     }
 }
 
