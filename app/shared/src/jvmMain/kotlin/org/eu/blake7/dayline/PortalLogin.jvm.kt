@@ -59,12 +59,16 @@ actual fun PortalLoginDialog(
     // CEF sessions) and accumulated stale handlers on the shared client across
     // dialog instances. Polling the cookie store while the dialog is open has
     // neither problem; the store was cleared before the dialog opened, so any
-    // sk/skcsrf present on a non-login page is a fresh sign-in.
+    // sk/skcsrf present is a fresh sign-in. Harvest against the portal URL
+    // directly and never touch the browser from the poll thread: reading
+    // browser.url after the dialog closes (browser.close) races into native
+    // code on a dead browser and takes the JVM down.
+    val harvestLock = remember { Any() }
     fun attemptHarvest() {
-        val browser = browserRef.value ?: return
-        val url = runCatching { browser.url }.getOrNull() ?: return
-        if (url.contains("/auth/login")) return
-        val cookies = harvestCefCookies(url)
+        if (stopped.get() || harvested.get()) return
+        val cookies = synchronized(harvestLock) {
+            harvestCefCookies(school.portalUrl.trimEnd('/') + "/")
+        }
         if (cookies.containsKey("sk") && cookies.containsKey("skcsrf") &&
             harvested.compareAndSet(false, true)
         ) {
@@ -109,7 +113,9 @@ actual fun PortalLoginDialog(
                         Text("Paste cookies instead")
                     }
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { Thread { attemptHarvest() }.start() }) {
+                    TextButton(onClick = {
+                        Thread { runCatching { attemptHarvest() } }.start()
+                    }) {
                         Text("I've signed in")
                     }
                     TextButton(onClick = onDismiss) { Text("Cancel") }
