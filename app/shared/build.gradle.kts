@@ -36,6 +36,15 @@ kotlin {
        }
     }
     sourceSets {
+        jvmMain.dependencies {
+            // Portal login browser (desktop): JCEF (real Chromium) so the
+            // portal's Turnstile challenge passes like a normal browser.
+            // Natives are extracted at packaging time (see :app:desktopApp).
+            implementation(libs.jcef.api)
+            // Natives are NOT a runtime dep: app/desktopApp extracts the bundle
+            // at packaging time into lib/cef (the jar carries a 133 MB tarball
+            // that must not ship inside the app jars).
+        }
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)

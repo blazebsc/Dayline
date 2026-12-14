@@ -114,7 +114,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          shopt -s globstar nullglob
-          files=(desktop-artifacts/**/*)
+          mapfile -t files < <(find desktop-artifacts -type f)
           echo "Uploading: ${files[*]}"
           gh release upload "${{ github.ref_name }}" "${files[@]}" --clobber
