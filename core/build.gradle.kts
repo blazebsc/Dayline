@@ -39,6 +39,13 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.ktor.clientAndroid)
         }
+        jvmMain.dependencies {
+            // Desktop/tests engine: without it HttpClient{} finds no engine and
+            // crashes at AppModel init (found by launching the desktop build).
+            // Release packaging keeps it only with desktop ProGuard shrinking
+            // disabled (see app/desktopApp/build.gradle.kts).
+            implementation(libs.ktor.clientJava)
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.kotlinx.coroutinesTest)

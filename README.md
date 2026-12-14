@@ -18,13 +18,20 @@ See [PRODUCT_SPEC.md](PRODUCT_SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md) and
   navigation, onboarding, screens.
 - [`:app/androidApp`](./app/androidApp) is the Android entry point.
 - [`:app/webApp`](./app/webApp) is the web entry point (Kotlin/Wasm), deployed to
-  GitHub Pages on every push to `main`.
+  Cloudflare Workers on every push to `main`.
+- [`:app/desktopApp`](./app/desktopApp) is the desktop entry point (Compose for
+  Desktop, bundled runtime, no Java needed for users).
 
 ## Building and running
 
 - Android app: `./gradlew :app:androidApp:assembleDebug` (or open in Android Studio and run)
 - Web app: `./gradlew :app:webApp:wasmJsBrowserDevelopmentRun`, or the deployed
-  build at <https://blazebsc.github.io/Dayline/>
+  build at <https://dayline.blakeisfruity.workers.dev/>
+- Desktop app: `./gradlew :app:desktopApp:run` to run, or
+  `:app:desktopApp:packageReleaseDeb` / `packageReleaseAppImage` /
+  `packageReleaseExe` / `packageReleaseMsi` / `packageReleaseDmg` /
+  `packageReleaseRpm` for installers (each format only builds on its own OS;
+  releases attach all of them to the GitHub Release)
 - All unit tests: `./gradlew :core:jvmTest`
 
 ## Web build limits

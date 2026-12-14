@@ -29,12 +29,16 @@ Gradle KTS, Ktor 3.6, JDK 21.
                    public-feed provider, storage, network
 :app:shared        shared Compose UI: theme, shell, navigation, screens
 :app:androidApp    Android entry point (Activity, permissions)
-:app:webApp        Web entry point (Kotlin/Wasm viewport, index.html; GitHub Pages)
+:app:webApp        Web entry point (Kotlin/Wasm viewport, index.html; Cloudflare Workers)
+:app:desktopApp    Desktop entry point (Compose Desktop window; bundled JRE)
 ```
 
 Deleted from the generated wizard scaffold: `:server` (local-first, no central server
-exists), `:app:desktopApp`, `:app:iosApp` and the iOS targets. JVM targets of
-`:core` and `:app:shared` remain; they are what host-side unit tests run on.
+exists), `:app:iosApp` and the iOS targets. JVM targets of `:core` and `:app:shared`
+remain; they are what host-side unit tests run on. Desktop release packaging runs
+with ProGuard shrinking disabled (it strips the ServiceLoader-loaded Ktor Java
+engine, crashing launch) and includes the `java.net.http` module in the runtime
+image for that engine.
 
 Dependency direction: entry points, then app:shared, then core. Core knows nothing
 about Compose.

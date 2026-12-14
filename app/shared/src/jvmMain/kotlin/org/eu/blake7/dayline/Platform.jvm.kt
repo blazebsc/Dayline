@@ -8,8 +8,12 @@ import java.net.URI
 actual fun isWebTarget(): Boolean = false
 
 actual fun openDocument(name: String, bytes: ByteArray) {
-    // Desktop preview has no document viewer plumbing.
-    println("Dayline: ${bytes.size} bytes for $name (no viewer on this target)")
+    // Park the bytes in a temp file and hand them to the OS default viewer.
+    runCatching {
+        val safe = name.replace(Regex("[^A-Za-z0-9 ._()-]"), "_").trim().ifBlank { "document" }
+        val file = java.io.File.createTempFile("dayline-", "-" + safe).apply { writeBytes(bytes) }
+        Desktop.getDesktop().open(file)
+    }.onFailure { println("Dayline: could not open $name: $it") }
 }
 
 @Composable
