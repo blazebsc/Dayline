@@ -71,14 +71,21 @@ jobs:
     needs: package
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
           path: desktop-artifacts
           merge-multiple: true
 
+      # Artifacts land nested per-matrix-job with merge-multiple in v4, so
+      # upload with a recursive glob instead of a flat softprops pattern.
       - name: Attach to GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          files: desktop-artifacts/*
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s globstar nullglob
+          files=(desktop-artifacts/**/*)
+          echo "Uploading: ${files[*]}"
+          gh release upload "${{ github.ref_name }}" "${files[@]}" --clobber
