@@ -45,6 +45,9 @@ kotlin {
             // Release packaging keeps it only with desktop ProGuard shrinking
             // disabled (see app/desktopApp/build.gradle.kts).
             implementation(libs.ktor.clientJava)
+            // Swing Main dispatcher: without it Dispatchers.Main is missing on
+            // JVM and every AppModel launch (first: probeSchool) crashes.
+            implementation(libs.kotlinx.coroutinesSwing)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

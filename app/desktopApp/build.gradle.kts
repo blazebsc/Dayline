@@ -13,6 +13,7 @@ kotlin {
         jvmMain.dependencies {
             implementation(project(":app:shared"))
             implementation(compose.desktop.currentOs)
+            // JavaFX WebView deps live in :app:shared jvmMain (PortalLogin actual).
         }
     }
 }

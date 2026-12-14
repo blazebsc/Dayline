@@ -17,7 +17,7 @@ jobs:
         include:
           - os: ubuntu-latest
             label: linux
-            tasks: ":app:desktopApp:packageReleaseDeb :app:desktopApp:packageReleaseRpm :app:desktopApp:packageReleaseAppImage"
+            tasks: ":app:desktopApp:packageReleaseDeb :app:desktopApp:packageReleaseRpm :app:desktopApp:createReleaseDistributable"
           - os: windows-latest
             label: windows
             tasks: ":app:desktopApp:packageReleaseExe :app:desktopApp:packageReleaseMsi"
@@ -48,6 +48,35 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: ./gradlew ${{ matrix.tasks }} -PversionName="$VERSION_NAME"
+
+      # Compose's AppImage task only stages the app directory here, so build
+      # the real .AppImage from the distributable with appimagetool.
+      - name: Build AppImage (Linux)
+        if: runner.os == 'Linux'
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          APPDIR_SRC=app/desktopApp/build/compose/binaries/main-release/app
+          mkdir -p AppDir/usr/bin AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/256x256/apps
+          cp -a "$APPDIR_SRC/Dayline/." AppDir/usr/
+          cp app/desktopApp/icons/icon.png AppDir/usr/share/icons/hicolor/256x256/apps/dayline.png
+          cp app/desktopApp/icons/icon.png AppDir/icon.png
+          cat > AppDir/usr/share/applications/dayline.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Dayline
+          Exec=Dayline
+          Icon=dayline
+          Categories=Office;
+          Terminal=false
+          EOF
+          cp AppDir/usr/share/applications/dayline.desktop AppDir/dayline.desktop
+          ln -sf usr/bin/Dayline AppDir/AppRun
+          curl -fsSL -o appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool
+          ./appimagetool AppDir "Dayline-${VERSION_NAME}-x86_64.AppImage"
+          mkdir -p app/desktopApp/build/compose/binaries/main-release/appimage
+          mv "Dayline-${VERSION_NAME}-x86_64.AppImage" app/desktopApp/build/compose/binaries/main-release/appimage/
 
       - name: Dump packaging logs on failure
         if: failure()
