@@ -14,7 +14,7 @@ integration lives behind a provider interface.
 | Platform | Priority | Notes |
 |----------|----------|-------|
 | Android  | 1        | Primary daily-driver target |
-| Web      | removed  | Dropped December 2026: the portal serves no CORS headers, so a browser could fetch nothing |
+| Web      | limited  | Restored December 2026 as a companion: tasks, settings, export/import and portal links. Live school data stays Android-only (no CORS headers from the portal, Turnstile login); importing an Android export shows its saved data |
 | iOS      | later    | Shared code already multiplatform; defer UI |
 | Desktop  | later    | Free bonus of the shared codebase, not a goal |
 

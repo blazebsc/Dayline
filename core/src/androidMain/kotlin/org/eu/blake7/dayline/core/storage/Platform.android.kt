@@ -22,6 +22,8 @@ private lateinit var appContext: Context
 
 actual fun createKVStore(): KVStore = SharedPreferencesKV("dayline")
 
+actual fun proxyBaseUrl(): String? = null
+
 private class SharedPreferencesKV(name: String) : KVStore {
     private val prefs = appContext.getSharedPreferences(name, Context.MODE_PRIVATE)
 

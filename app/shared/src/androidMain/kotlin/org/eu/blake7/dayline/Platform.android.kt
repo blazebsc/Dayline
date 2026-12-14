@@ -15,6 +15,8 @@ fun initAndroidPlatform(context: android.content.Context) {
     appContext = context.applicationContext
 }
 
+actual fun isWebTarget(): Boolean = false
+
 @Composable
 actual fun rememberOpenUrl(): (String) -> Unit {
     val context = LocalContext.current

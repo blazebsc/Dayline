@@ -24,3 +24,6 @@ jobs:
 
       - name: Android debug build
         run: ./gradlew :app:androidApp:assembleDebug
+
+      - name: Web (wasm) compile check
+        run: ./gradlew :app:webApp:compileKotlinWasmJs

@@ -4,6 +4,8 @@ import java.util.prefs.Preferences
 
 actual fun createKVStore(): KVStore = PreferencesKV
 
+actual fun proxyBaseUrl(): String? = null
+
 actual fun createSecureStore(): SecureStore = MemorySecureStore()
 
 private object PreferencesKV : KVStore {

@@ -1,12 +1,50 @@
 package org.eu.blake7.dayline.core.provider
 
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.api.SendingRequest
+import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.request.get
+import io.ktor.client.request.url
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpHeaders
+import io.ktor.http.Url
+import io.ktor.http.takeFrom
+import org.eu.blake7.dayline.core.storage.proxyBaseUrl
 
-/** Creates the platform default Ktor client (Android engine / JS fetch / Wasm fetch). */
+/**
+ * Web only: rewrite every portal fetch to the same-origin Worker proxy
+ * (`/api/proxy?url=<original>`). Browsers forbid reading cross-origin responses
+ * (the portal sends no CORS headers) and forbid setting Cookie headers, so the
+ * cookie Ktor attached rides as X-Portal-Cookie and the Worker injects it
+ * server-side where same-origin rules do not apply. Native targets never
+ * install this (proxyBaseUrl() is null there).
+ *
+ * ponytail: rewrite-everything is fine while the proxy allowlists paths
+ * strictly; per-host opt-in if the allowlist ever grows teeth.
+ */
+private val ProxyRewrite = createClientPlugin("DaylineProxy") {
+    on(SendingRequest) { request, _ ->
+        val base = proxyBaseUrl()
+        if (base != null) {
+            val original = request.url.build().toString()
+            val cookies = request.headers.getAll(HttpHeaders.Cookie).orEmpty().joinToString("; ")
+            if (cookies.isNotEmpty()) {
+                request.headers.remove(HttpHeaders.Cookie)
+                request.headers.append("X-Portal-Cookie", cookies)
+            }
+            request.url {
+                takeFrom(Url(base))
+                pathSegments = listOf("api", "proxy")
+                parameters.append("url", original)
+            }
+        }
+    }
+}
+
+/** Creates the platform default Ktor client (Android engine / Wasm fetch via the proxy). */
 fun daylineHttpClient(): HttpClient = HttpClient {
     expectSuccess = false // providers inspect status bodies themselves
+    if (proxyBaseUrl() != null) install(ProxyRewrite)
 }
 
 /**

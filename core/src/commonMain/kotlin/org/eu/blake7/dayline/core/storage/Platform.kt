@@ -18,6 +18,13 @@ interface KVStore {
 expect fun createKVStore(): KVStore
 
 /**
+ * Base URL of the CORS proxy the web build routes portal fetches through (the
+ * Worker serving the app also proxies, see worker/). Null everywhere else:
+ * native engines talk to portals directly.
+ */
+expect fun proxyBaseUrl(): String?
+
+/**
  * Secrets (portal passwords, session keys). Implementations must never write secrets
  * to storage unencrypted; on platforms without a keystore (the web) the store keeps
  * secrets in memory only and the app re-asks for credentials after a restart.

@@ -11,11 +11,13 @@ Options evaluated for "Android first, share as much as practical, prefer Kotlin"
 | Flutter | Not Kotlin. Rejected by stated preference. |
 | Two fully native apps | No sharing, double maintenance for a solo project. Rejected. |
 
-A Kotlin/Wasm web target shipped early on and was removed (December 2026): the school
-server sends no `Access-Control-Allow-Origin`, so the browser could not fetch a single
-byte of school data (see §6), leaving the web build as onboarding chrome with nothing
-to show. Android is the platform for school data; re-adding a target is a small change
-if a future server policy allows it.
+A Kotlin/Wasm web target shipped early on, was removed (December 2026) for fetching
+nothing, then restored as a limited companion: the school server sends no
+`Access-Control-Allow-Origin`, so the browser still cannot fetch school data (see
+§6); the web build covers onboarding (portal-link mode), tasks, settings,
+export/import and portal links, and importing an Android export shows its cached
+data. Android remains the platform for live school data. The legacy JS target was
+not restored; Wasm only.
 
 Toolchain (already in repo): Kotlin 2.4.21, Compose Multiplatform 1.12.2, AGP 9.5.3,
 Gradle KTS, Ktor 3.6, JDK 21.
@@ -27,12 +29,12 @@ Gradle KTS, Ktor 3.6, JDK 21.
                    public-feed provider, storage, network
 :app:shared        shared Compose UI: theme, shell, navigation, screens
 :app:androidApp    Android entry point (Activity, permissions)
+:app:webApp        Web entry point (Kotlin/Wasm viewport, index.html; GitHub Pages)
 ```
 
 Deleted from the generated wizard scaffold: `:server` (local-first, no central server
-exists), `:app:desktopApp`, `:app:iosApp`, the iOS targets, and (December 2026) the
-`:app:webApp` Wasm/JS entry point. JVM targets of `:core` and `:app:shared` remain;
-they are what host-side unit tests run on.
+exists), `:app:desktopApp`, `:app:iosApp` and the iOS targets. JVM targets of
+`:core` and `:app:shared` remain; they are what host-side unit tests run on.
 
 Dependency direction: entry points, then app:shared, then core. Core knows nothing
 about Compose.
@@ -166,9 +168,14 @@ what the school supports. No fake integration anywhere.
 2. **The login is Turnstile-gated**, so authenticated data needs a WebView or Custom
    Tab login on Android (and later iOS). The portal's CSP forbids framing.
 3. **CORS blocks every school fetch from a browser** (verified December 2026): the
-   school server sends no `Access-Control-Allow-Origin`, so no web page — including
-   the former wasm app — could fetch even the public RSS feed. This is why the web
-   target was removed; Android is the platform for school data.
+   school server sends no `Access-Control-Allow-Origin`, so no web page could fetch
+   even the public RSS feed cross-origin, and the Turnstile login cannot run
+   cross-origin either (§2). The wasm companion therefore routes portal fetches
+   through a same-origin Cloudflare Worker proxy (`worker/`): strictly allowlisted
+   paths only, cookies forwarded as `X-Portal-Cookie` and injected server-side,
+   nothing stored. That makes public notices and classic KAMAR username/password
+   logon work on the web; school.kiwi accounts instead paste their session cookies
+   (the login itself cannot be proxied), kept only in tab memory.
 4. **KAMAR WS is opt-in per school** for schools on classic hosting. An admin must
    enable it and can restrict it by user level.
 5. **Header gating.** Classic WS may reject requests without official-app headers; the

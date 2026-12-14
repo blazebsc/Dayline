@@ -185,8 +185,14 @@ fun SignInCard(model: AppModel, expanded: Boolean) {
                 when {
                     model.isSignedIn -> "Connected"
                     school.providerType == ProviderType.KAMAR_WS ->
-                        "Your credentials go straight to the school's own server over HTTPS. " +
-                            "On this platform they are never written to disk."
+                        if (isWebTarget()) {
+                            "On the web your credentials pass through this site's proxy " +
+                                "to the school's own server over HTTPS, and are kept only " +
+                                "in this tab. Only sign in here if you trust this deployment."
+                        } else {
+                            "Your credentials go straight to the school's own server over HTTPS. " +
+                                "On this platform they are never written to disk."
+                        }
                     else ->
                         "Dayline opens the portal's own sign-in page in a secure window. " +
                             "Your password stays in that window; only the resulting session is kept."

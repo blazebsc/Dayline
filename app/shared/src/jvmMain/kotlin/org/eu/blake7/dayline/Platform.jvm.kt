@@ -5,6 +5,13 @@ import androidx.compose.runtime.remember
 import java.awt.Desktop
 import java.net.URI
 
+actual fun isWebTarget(): Boolean = false
+
+actual fun openDocument(name: String, bytes: ByteArray) {
+    // Desktop preview has no document viewer plumbing.
+    println("Dayline: ${bytes.size} bytes for $name (no viewer on this target)")
+}
+
 @Composable
 actual fun rememberOpenUrl(): (String) -> Unit = remember {
     { url: String ->

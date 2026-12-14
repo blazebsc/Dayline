@@ -1,0 +1,13 @@
+name = "dayline"
+main = "worker/src/index.js"
+compatibility_date = "2025-04-01"
+workers_dev = true
+
+# The Wasm web build, produced by:
+#   ./gradlew :app:webApp:wasmJsBrowserProductionWebpack :app:webApp:wasmJsBrowserDistribution
+[assets]
+directory = "app/webApp/build/dist/wasmJs/productionExecutable"
+binding = "ASSETS"
+# Worker must see .wasm requests to label the gzipped binaries (see index.js).
+run_worker_first = true
+not_found_handling = "single-page-application"

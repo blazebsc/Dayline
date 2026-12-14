@@ -17,11 +17,53 @@ See [PRODUCT_SPEC.md](PRODUCT_SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md) and
 - [`:app/shared`](./app/shared/src) is the shared Compose Multiplatform UI: theme, shell,
   navigation, onboarding, screens.
 - [`:app/androidApp`](./app/androidApp) is the Android entry point.
+- [`:app/webApp`](./app/webApp) is the web entry point (Kotlin/Wasm), deployed to
+  GitHub Pages on every push to `main`.
 
 ## Building and running
 
 - Android app: `./gradlew :app:androidApp:assembleDebug` (or open in Android Studio and run)
+- Web app: `./gradlew :app:webApp:wasmJsBrowserDevelopmentRun`, or the deployed
+  build at <https://blazebsc.github.io/Dayline/>
 - All unit tests: `./gradlew :core:jvmTest`
+
+## Web build limits
+
+The web build is hosted by a small Cloudflare Worker (`worker/`), which also
+proxies portal fetches server-side, since the portal sends no
+`Access-Control-Allow-Origin` header and browsers cannot read cross-origin
+responses. The proxy is strictly allowlisted to the endpoints Dayline calls
+and stores nothing: cookies and credentials exist only in flight.
+
+What that buys on the web:
+
+- **Public notices work without signing in** (the RSS feed, via the proxy),
+  and onboarding detects any `school.kiwi` school correctly.
+- **Classic KAMAR schools**: username/password sign-in works, because the
+  proxy forwards the logon.
+- **school.kiwi accounts**: the login itself is Turnstile-gated and cannot run
+  cross-origin, so the web app asks you to sign in at the portal in this
+  browser and paste the `sk`/`skcsrf` session cookies. Those cookies are full
+  session credentials, kept only in the tab's memory and sent through the
+  proxy. Only paste them into a deployment you trust, or deploy your own
+  worker (below).
+- Tasks, settings, and export/import work fully; sessions are not persisted
+  across reloads on the web (no keystore in a browser).
+
+Deploy your own worker (serves the app and the proxy from one URL):
+
+```sh
+./gradlew :app:webApp:wasmJsBrowserProductionWebpack :app:webApp:wasmJsBrowserDistribution
+# Workers assets cap files at 5 MiB; the wasm binaries exceed that raw.
+# Store them gzipped as .wasm.gz (the Worker serves them wrapped with
+# Content-Encoding: gzip, which browsers decompress transparently).
+(cd app/webApp/build/dist/wasmJs/productionExecutable && for f in *.wasm; do gzip -c "$f" > "$f.gz" && rm "$f"; done)
+npx wrangler login   # once
+npx wrangler deploy
+```
+
+CI can deploy too: add `CLOUDFLARE_API_TOKEN` as a repository secret and the
+`cloudflare` workflow deploys on every push to `main`.
 
 ## Releasing
 

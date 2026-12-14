@@ -1,0 +1,48 @@
+name: cloudflare
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Guard on deploy secret
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "CLOUDFLARE_API_TOKEN secret not set; skipping deploy."
+            echo "SKIP=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Set up JDK 21
+        if: env.SKIP != 'true'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build web distribution
+        if: env.SKIP != 'true'
+        run: ./gradlew :app:webApp:wasmJsBrowserProductionWebpack :app:webApp:wasmJsBrowserDistribution
+
+      # Workers assets cap files at 5 MiB; the wasm binaries are ~8.6 MB raw
+      # and ~3.3 MB gzipped. The Worker labels them Content-Encoding: gzip.
+      - name: Gzip wasm binaries for the asset limit
+        if: env.SKIP != 'true'
+        run: |
+          cd app/webApp/build/dist/wasmJs/productionExecutable
+          for f in *.wasm; do gzip -c "$f" > "$f.gz" && rm "$f"; done
+
+      - name: Deploy Worker
+        if: env.SKIP != 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

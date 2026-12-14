@@ -245,6 +245,10 @@ private fun NextUpCard(model: AppModel) {
                     }
                 }
             }
+            model.school?.providerType == org.eu.blake7.dayline.core.model.ProviderType.PORTAL_ONLY -> HeroMessage(
+                "This school only offers a portal link in Dayline. Open the portal below for your day.",
+                heroMuted,
+            )
             !model.isSignedIn -> HeroMessage(
                 "Connect your portal account (More tab) to see your day.", heroMuted,
             )

@@ -2,6 +2,9 @@ package org.eu.blake7.dayline
 
 import androidx.compose.runtime.Composable
 
+/** True on the web build, where portal fetches ride the Cloudflare Worker proxy. */
+expect fun isWebTarget(): Boolean
+
 /** Opens a URL in the platform browser (portal access, school website links). */
 @Composable
 expect fun rememberOpenUrl(): (String) -> Unit

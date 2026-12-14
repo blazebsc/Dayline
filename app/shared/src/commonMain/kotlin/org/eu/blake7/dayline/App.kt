@@ -35,6 +35,9 @@ fun App() {
         themeMode = model.settings.themeMode,
         useDynamicColor = model.settings.dynamicColor,
     ) {
+        // One themed background behind everything, onboarding included: without it
+        // dark-mode onboarding shows light window chrome behind dark components.
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         val school = model.school
         if (model.onboardingStep == OnboardingStep.Done && school != null) {
             Shell(model, school)
@@ -52,6 +55,7 @@ fun App() {
                 },
                 onDismiss = { model.closePortalLogin() },
             )
+        }
         }
     }
 }
