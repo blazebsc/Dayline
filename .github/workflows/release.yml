@@ -20,10 +20,9 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # Optional: add KEYSTORE_BASE64 and KEYSTORE_PROPERTIES repo secrets to
-      # sign release builds in CI. Without them the release APK is unsigned;
-      # the debug APK attached below is signed and installable. Local signed
-      # builds work through keystore/keystore.properties as before.
+      # KEYSTORE_BASE64 / KEYSTORE_PROPERTIES repo secrets sign the release APK
+      # so it installs straight from the GitHub release (no Play Store). The
+      # keystore itself stays local/gitignored; CI only ever sees the secrets.
       - name: Decode release keystore (optional)
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -43,10 +42,9 @@ jobs:
       - name: Core tests
         run: ./gradlew :core:jvmTest
 
-      - name: Build release artifacts
+      - name: Build signed release APK
         run: >
-          ./gradlew :app:androidApp:assembleDebug :app:androidApp:assembleRelease
-          :app:androidApp:bundleRelease
+          ./gradlew :app:androidApp:assembleRelease
           -PversionName="$VERSION_NAME" -PversionCode="$VERSION_CODE"
 
       - name: Publish GitHub Release
@@ -54,6 +52,4 @@ jobs:
         with:
           generate_release_notes: true
           files: |
-            app/androidApp/build/outputs/apk/debug/*.apk
             app/androidApp/build/outputs/apk/release/*.apk
-            app/androidApp/build/outputs/bundle/release/*.aab

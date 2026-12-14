@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,6 +49,8 @@ import org.eu.blake7.dayline.core.model.julopLabel
 @Composable
 fun DashboardScreen(model: AppModel, school: School) {
     ScreenScaffold(title = "Today") {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val wide = maxWidth >= 900.dp
         Column(
             Modifier
                 .fillMaxWidth()
@@ -73,26 +76,61 @@ fun DashboardScreen(model: AppModel, school: School) {
                 )
             }
             Spacer(Modifier.height(20.dp))
-            NextUpCard(model)
-            if (model.settings.showTasksCard) {
-                Spacer(Modifier.height(24.dp))
-                HorizontalDivider()
-                Spacer(Modifier.height(16.dp))
-                TasksSummaryCard(model)
-            }
-            if (model.settings.showNoticesCard) {
-                Spacer(Modifier.height(16.dp))
-                HorizontalDivider()
-                Spacer(Modifier.height(16.dp))
-                NoticesSummaryCard(model)
-            }
-            if (model.settings.showPortalCard) {
-                Spacer(Modifier.height(16.dp))
-                HorizontalDivider()
-                Spacer(Modifier.height(16.dp))
-                PortalCard(school)
+            if (wide) {
+                // Desktop layout: Next Up takes the main column, summaries the side.
+                Row(Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1.25f)) {
+                        NextUpCard(model)
+                    }
+                    Spacer(Modifier.width(24.dp))
+                    Column(Modifier.weight(1f)) {
+                        var first = true
+                        if (model.settings.showTasksCard) {
+                            TasksSummaryCard(model)
+                            first = false
+                        }
+                        if (model.settings.showNoticesCard) {
+                            if (!first) {
+                                Spacer(Modifier.height(16.dp))
+                                HorizontalDivider()
+                                Spacer(Modifier.height(16.dp))
+                            }
+                            NoticesSummaryCard(model)
+                            first = false
+                        }
+                        if (model.settings.showPortalCard) {
+                            if (!first) {
+                                Spacer(Modifier.height(16.dp))
+                                HorizontalDivider()
+                                Spacer(Modifier.height(16.dp))
+                            }
+                            PortalCard(school)
+                        }
+                    }
+                }
+            } else {
+                NextUpCard(model)
+                if (model.settings.showTasksCard) {
+                    Spacer(Modifier.height(24.dp))
+                    HorizontalDivider()
+                    Spacer(Modifier.height(16.dp))
+                    TasksSummaryCard(model)
+                }
+                if (model.settings.showNoticesCard) {
+                    Spacer(Modifier.height(16.dp))
+                    HorizontalDivider()
+                    Spacer(Modifier.height(16.dp))
+                    NoticesSummaryCard(model)
+                }
+                if (model.settings.showPortalCard) {
+                    Spacer(Modifier.height(16.dp))
+                    HorizontalDivider()
+                    Spacer(Modifier.height(16.dp))
+                    PortalCard(school)
+                }
             }
             Spacer(Modifier.height(24.dp))
+        }
         }
     }
 }

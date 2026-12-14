@@ -1,9 +1,19 @@
 package org.eu.blake7.dayline
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Home
@@ -21,7 +31,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.eu.blake7.dayline.core.model.ProviderType
 import org.eu.blake7.dayline.core.model.School
@@ -92,25 +110,104 @@ private fun Shell(model: AppModel, school: School) {
     }
     // One window background for the whole shell, so the palette reads as a surface.
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().padding(bottom = if (model.portalPage == null) 88.dp else 0.dp)) {
-            ScreenContent(model, school)
-        }
-        // Standard bottom navigation: label + icon per destination. Portal pages
-        // open over the shell, so the bar steps aside while one is up.
-        if (model.portalPage == null) {
-            NavigationBar(modifier = Modifier.align(Alignment.BottomCenter)) {
-                visibleTabs.forEach { tab ->
-                    NavigationBarItem(
-                        selected = model.screen == tab.screen,
-                        onClick = { model.go(tab.screen) },
-                        icon = { Icon(tab.icon, contentDescription = tab.screen.label) },
-                        label = { Text(tab.screen.label) },
-                    )
+    // Wide windows (desktop, tablets) get a sidebar instead of the bottom bar:
+    // same destinations, but shaped for a pointer and a big screen.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth >= 760.dp) {
+            Row(
+                Modifier
+                    .fillMaxSize()
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == KeyEventType.KeyDown && event.isCtrlPressed) {
+                            val index = when (event.key) {
+                                Key.One -> 0
+                                Key.Two -> 1
+                                Key.Three -> 2
+                                Key.Four -> 3
+                                Key.Five -> 4
+                                else -> -1
+                            }
+                            if (index in visibleTabs.indices) {
+                                model.go(visibleTabs[index].screen)
+                                true
+                            } else false
+                        } else false
+                    },
+            ) {
+                if (model.portalPage == null) {
+                    Sidebar(visibleTabs, model, school, Modifier.width(224.dp).fillMaxHeight())
+                }
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    ScreenContent(model, school)
+                }
+            }
+        } else {
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().padding(bottom = if (model.portalPage == null) 88.dp else 0.dp)) {
+                    ScreenContent(model, school)
+                }
+                // Standard bottom navigation: label + icon per destination. Portal pages
+                // open over the shell, so the bar steps aside while one is up.
+                if (model.portalPage == null) {
+                    NavigationBar(modifier = Modifier.align(Alignment.BottomCenter)) {
+                        visibleTabs.forEach { tab ->
+                            NavigationBarItem(
+                                selected = model.screen == tab.screen,
+                                onClick = { model.go(tab.screen) },
+                                icon = { Icon(tab.icon, contentDescription = tab.screen.label) },
+                                label = { Text(tab.screen.label) },
+                            )
+                        }
+                    }
                 }
             }
         }
     }
+    }
+}
+
+/** Desktop/tablet navigation: wordmark, labeled tab rows, school at the foot. */
+@Composable
+private fun Sidebar(tabs: List<Tab>, model: AppModel, school: School, modifier: Modifier = Modifier) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier) {
+        Column(Modifier.fillMaxSize().padding(12.dp)) {
+            Text(
+                "Dayline",
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
+            )
+            tabs.forEach { tab ->
+                val selected = model.screen == tab.screen
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerLow,
+                        )
+                        .clickable { model.go(tab.screen) }
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(tab.icon, contentDescription = tab.screen.label)
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        tab.screen.label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            Text(
+                school.name,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
     }
 }
 
