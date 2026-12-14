@@ -27,9 +27,7 @@ import org.cef.CefApp
 import org.cef.CefClient
 import org.cef.CefSettings
 import org.cef.browser.CefBrowser
-import org.cef.browser.CefFrame
 import org.cef.callback.CefCookieVisitor
-import org.cef.handler.CefLoadHandlerAdapter
 import org.cef.network.CefCookieManager
 import org.eu.blake7.dayline.core.model.CookieSession
 import org.eu.blake7.dayline.core.model.School
@@ -53,10 +51,31 @@ actual fun PortalLoginDialog(
         return
     }
     val harvested = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    val stopped = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     val browserRef = remember { mutableStateOf<CefBrowser?>(null) }
+
+    // Poll-harvest once, race-free: the previous load-handler approach missed
+    // pages that finished loading before the handler attached (already-signed-in
+    // CEF sessions) and accumulated stale handlers on the shared client across
+    // dialog instances. Polling the cookie store while the dialog is open has
+    // neither problem; the store was cleared before the dialog opened, so any
+    // sk/skcsrf present on a non-login page is a fresh sign-in.
+    fun attemptHarvest() {
+        val browser = browserRef.value ?: return
+        val url = runCatching { browser.url }.getOrNull() ?: return
+        if (url.contains("/auth/login")) return
+        val cookies = harvestCefCookies(url)
+        if (cookies.containsKey("sk") && cookies.containsKey("skcsrf") &&
+            harvested.compareAndSet(false, true)
+        ) {
+            println("Dayline desktop login harvested: ${cookies.keys}")
+            SwingUtilities.invokeLater { onSession(CookieSession(cookies), null) }
+        }
+    }
 
     DisposableEffect(Unit) {
         onDispose {
+            stopped.set(true)
             browserRef.value?.close(true)
         }
     }
@@ -75,34 +94,12 @@ actual fun PortalLoginDialog(
                             false,
                         )
                         browserRef.value = browser
-                        // After every main-frame load (except the login page
-                        // itself), try harvesting on a worker thread: when the
-                        // portal has set sk/skcsrf we are signed in. No JS
-                        // heuristics — the previous logout-link/title-marker
-                        // check fired falsely on the login page and, being
-                        // one-shot, then never re-checked after real login.
-                        client.addLoadHandler(object : CefLoadHandlerAdapter() {
-                            override fun onLoadEnd(
-                                browser: CefBrowser,
-                                frame: CefFrame,
-                                httpStatusCode: Int,
-                            ) {
-                                if (!frame.isMain || harvested.get()) return
-                                val url = browser.url ?: return
-                                if (url.contains("/auth/login")) return
-                                Thread {
-                                    val cookies = harvestCefCookies(url)
-                                    if (cookies.containsKey("sk") && cookies.containsKey("skcsrf") &&
-                                        harvested.compareAndSet(false, true)
-                                    ) {
-                                        println("Dayline desktop login harvested: ${cookies.keys}")
-                                        SwingUtilities.invokeLater {
-                                            onSession(CookieSession(cookies), null)
-                                        }
-                                    }
-                                }.start()
+                        Thread {
+                            while (!stopped.get() && !harvested.get()) {
+                                runCatching { attemptHarvest() }
+                                Thread.sleep(1500)
                             }
-                        })
+                        }.apply { isDaemon = true; name = "dayline-cef-harvest" }.start()
                         browser.uiComponent
                     },
                     modifier = Modifier.fillMaxWidth().height(520.dp).padding(vertical = 8.dp),
@@ -112,6 +109,9 @@ actual fun PortalLoginDialog(
                         Text("Paste cookies instead")
                     }
                     Spacer(Modifier.weight(1f))
+                    TextButton(onClick = { Thread { attemptHarvest() }.start() }) {
+                        Text("I've signed in")
+                    }
                     TextButton(onClick = onDismiss) { Text("Cancel") }
                 }
             }

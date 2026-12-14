@@ -27,6 +27,14 @@ data class AttendanceSummary(
     val marked: Int get() = present + late + justified + unjustified + other
     val periods: Int get() = marked + unmarked
 
+    /**
+     * Share of marked periods attended (present or late), 0–100, or null when
+     * nothing is marked yet. Unmarked periods stay out of both sides: they
+     * mostly mean "not marked yet", not "absent".
+     */
+    val attendancePercent: Double?
+        get() = if (marked == 0) null else (present + late) * 100.0 / marked
+
     operator fun plus(other: AttendanceSummary) = AttendanceSummary(
         present = present + other.present,
         late = late + other.late,

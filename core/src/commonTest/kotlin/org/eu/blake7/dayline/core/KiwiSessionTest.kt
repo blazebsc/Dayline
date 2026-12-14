@@ -223,6 +223,15 @@ class KiwiSessionTest {
     }
 
     @Test
+    fun attendancePercentCountsPresentAndLate() {
+        // Present+late over marked; unmarked excluded from both sides.
+        assertEquals(100.0, AttendanceSummary(present = 3, unmarked = 5).attendancePercent!!, 0.001)
+        assertEquals(75.0, AttendanceSummary(present = 2, late = 1, justified = 1).attendancePercent!!, 0.001)
+        assertEquals(0.0, AttendanceSummary(unjustified = 2).attendancePercent!!, 0.001)
+        assertEquals(null, AttendanceSummary(unmarked = 3).attendancePercent)
+    }
+
+    @Test
     fun attendanceSummaryCountsJulopCodes() {
         val summary = AttendanceSummary.ofWeek(parseAttendancePage(ATTENDANCE_HTML))
         assertEquals(1, summary.present)

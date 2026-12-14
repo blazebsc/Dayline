@@ -646,6 +646,9 @@ class AppModel : PortalPagesModel(
     /** Aggregated over the weeks fetched on demand (the portal has no stats page). */
     var attendanceStats by mutableStateOf<AttendanceSummary?>(null)
         private set
+    /** Per-week summaries, oldest first, for the attendance chart. */
+    var attendanceWeeks by mutableStateOf<List<AttendanceSummary>>(emptyList())
+        private set
     var attendanceStatsWeeks by mutableStateOf(0)
         private set
     var attendanceStatsState by mutableStateOf<LoadState>(LoadState.Idle)
@@ -674,6 +677,7 @@ class AppModel : PortalPagesModel(
                     weeks = weeks + fetched
                     cursor = fetched
                 }
+                attendanceWeeks = weeks.reversed().map { AttendanceSummary.ofWeek(it) }
                 attendanceStats = weeks.fold(AttendanceSummary()) { acc, w ->
                     acc + AttendanceSummary.ofWeek(w)
                 }

@@ -1,5 +1,6 @@
 package org.eu.blake7.dayline
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,11 +36,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -178,17 +183,86 @@ private fun attendanceLine(s: AttendanceSummary): String {
 
 
 
+/** "92% attended" for a summary, or null when nothing is marked. */
+private fun attendancePercentLine(s: AttendanceSummary): String? =
+    s.attendancePercent?.let { "${it.roundToInt()}% attended" }
+
 @Composable
 private fun AttendanceWeekCard(summary: AttendanceSummary) {
     PanelCard(Modifier.padding(horizontal = 16.dp)) {
         Column(Modifier.padding(16.dp)) {
             Text("Attendance this week", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
+            attendancePercentLine(summary)?.let { pct ->
+                Text(
+                    pct,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(Modifier.height(2.dp))
+            }
             Text(
                 attendanceLine(summary),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+/**
+ * Weekly attendance bars (oldest → newest), percentage under each bar.
+ * Green from 90%, amber 80–89%, red below — same scheme roles as the
+ * per-period badges. Weeks with nothing marked show an en-dash.
+ */
+@Composable
+private fun AttendanceBarChart(weeks: List<AttendanceSummary>) {
+    val values = weeks.map { it.attendancePercent }
+    val scheme = MaterialTheme.colorScheme
+    val spoken = values.mapIndexedNotNull { i, v ->
+        v?.let { "Week ${i + 1}: ${it.roundToInt()}%" }
+    }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .semantics { contentDescription = "Weekly attendance. " + spoken.joinToString(", ") },
+    ) {
+        Canvas(Modifier.fillMaxWidth().height(110.dp)) {
+            val slotW = size.width / values.size
+            val barW = slotW * 0.55f
+            values.forEachIndexed { i, v ->
+                if (v != null) {
+                    val h = (size.height * (v / 100.0).toFloat()).coerceAtLeast(6f)
+                    val color = when {
+                        v >= 90 -> scheme.primary
+                        v >= 80 -> scheme.tertiary
+                        else -> scheme.error
+                    }
+                    drawRoundRect(
+                        color = color,
+                        topLeft = Offset(i * slotW + (slotW - barW) / 2f, size.height - h),
+                        size = Size(barW, h),
+                        cornerRadius = CornerRadius(6f, 6f),
+                    )
+                }
+            }
+            drawLine(
+                scheme.outlineVariant,
+                Offset(0f, size.height),
+                Offset(size.width, size.height),
+                strokeWidth = 2f,
+            )
+        }
+        Row(Modifier.fillMaxWidth()) {
+            values.forEach { v ->
+                Text(
+                    v?.let { "${it.roundToInt()}%" } ?: "–",
+                    Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -226,6 +300,18 @@ private fun AttendanceStatsCard(model: AppModel) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else {
+                        attendancePercentLine(stats)?.let { pct ->
+                            Text(
+                                pct,
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        if (model.attendanceWeeks.any { it.attendancePercent != null }) {
+                            AttendanceBarChart(model.attendanceWeeks)
+                            Spacer(Modifier.height(8.dp))
+                        }
                         Text(
                             attendanceLine(stats),
                             style = MaterialTheme.typography.bodyMedium,
