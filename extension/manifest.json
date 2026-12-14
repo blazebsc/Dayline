@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Dayline Cookie Helper",
+  "description": "Copies your school.kiwi session cookies (sk, skcsrf) so you can paste them into Dayline on the web. Reads only those two cookies from the current tab's site; sends nothing anywhere.",
+  "version": "1.0.0",
+  "permissions": ["cookies", "tabs", "clipboardWrite"],
+  "host_permissions": ["https://*/*"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Copy Dayline cookies"
+  }
+}

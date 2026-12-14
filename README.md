@@ -46,7 +46,10 @@ What that buys on the web:
   browser and paste the `sk`/`skcsrf` session cookies. Those cookies are full
   session credentials, kept only in the tab's memory and sent through the
   proxy. Only paste them into a deployment you trust, or deploy your own
-  worker (below).
+  worker (below). The optional [Cookie Helper extension](extension/README.md)
+  copies both cookies with one click (the portal sets them `HttpOnly`, which
+  page JavaScript cannot read; extensions can), and the dialog splits a
+  combined paste into its two boxes automatically.
 - Tasks, settings, and export/import work fully; sessions are not persisted
   across reloads on the web (no keystore in a browser).
 

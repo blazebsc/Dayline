@@ -46,10 +46,13 @@ actual fun PortalLoginDialog(
         text = {
             Column {
                 Text(
-                    "1. Sign in at your portal in this browser.\n" +
-                        "2. Open DevTools (F12) → Application → Cookies for " +
-                        "${school.portalUrl.removePrefix("https://")}.\n" +
-                        "3. Paste each cookie value into its own box below.",
+                    "1. Sign in at your portal in this browser (button below).\n" +
+                        "2. Easiest: use the Dayline Cookie Helper extension (see README), " +
+                        "or open DevTools (Chrome: ⋮ → More tools → Developer tools, " +
+                        "or Ctrl+Shift+I / Cmd+Option+I on Mac) → Application → Cookies " +
+                        "for ${school.portalUrl.removePrefix("https://")}.\n" +
+                        "3. Paste the cookies below. Pasting both together " +
+                        "(sk=...; skcsrf=...) into the first box splits them for you.",
                 )
                 Spacer(Modifier.height(8.dp))
                 TextButton(onClick = { openUrl(school.portalUrl) }) {
@@ -58,7 +61,17 @@ actual fun PortalLoginDialog(
                 Spacer(Modifier.height(4.dp))
                 OutlinedTextField(
                     value = skValue,
-                    onValueChange = { skValue = it },
+                    onValueChange = { pasted ->
+                        // One-paste flow (helper extension or DevTools copy): a combined
+                        // "sk=...; skcsrf=..." splits itself into both boxes.
+                        val both = parseCookieHeaderText(pasted)
+                        if (both.containsKey("skcsrf")) {
+                            skValue = both["sk"] ?: pasted
+                            both["skcsrf"]?.let { skcsrfValue = it }
+                        } else {
+                            skValue = pasted
+                        }
+                    },
                     label = { Text("sk (session)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -92,6 +105,16 @@ actual fun PortalLoginDialog(
         modifier = Modifier.padding(16.dp).fillMaxWidth(),
     )
 }
+
+/** "a=1; b=2" → {a: 1, b: 2}; the tolerant split behind the combined-paste flow. */
+private fun parseCookieHeaderText(raw: String): Map<String, String> =
+    raw.split(';')
+        .mapNotNull {
+            val idx = it.indexOf('=')
+            if (idx <= 0) null else it.substring(0, idx).trim() to it.substring(idx + 1).trim()
+        }
+        .filter { (k, v) -> k.isNotEmpty() && v.isNotEmpty() }
+        .toMap()
 
 /**
  * One pasted cookie value, tidied: surrounding whitespace dropped, a leading
