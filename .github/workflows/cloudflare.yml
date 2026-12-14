@@ -40,9 +40,10 @@ jobs:
           cd app/webApp/build/dist/wasmJs/productionExecutable
           for f in *.wasm; do gzip -c "$f" > "$f.gz" && rm "$f"; done
 
+      # Account is pinned in wrangler.toml (account_id is not a secret), so the
+      # only credential CI needs is the token.
       - name: Deploy Worker
         if: env.SKIP != 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

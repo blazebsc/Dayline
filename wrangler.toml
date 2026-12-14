@@ -1,4 +1,5 @@
 name = "dayline"
+account_id = "111fae26de397eec0496ddb71435f049"
 main = "worker/src/index.js"
 compatibility_date = "2025-04-01"
 workers_dev = true
