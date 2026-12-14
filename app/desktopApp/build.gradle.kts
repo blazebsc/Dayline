@@ -39,7 +39,16 @@ compose.desktop {
             // The Ktor Java engine needs java.net.http in the packaged runtime image.
             modules("java.net.http")
             // CI passes -PversionName from the git tag (semver, jpackage-safe).
-            packageVersion = (project.findProperty("versionName") as String?) ?: "0.1.0"
+            // macOS jpackage additionally rejects a leading zero version
+            // component ("0.3.1"), so bump it to 1.x on macOS builds only.
+            val rawVersion = (project.findProperty("versionName") as String?) ?: "0.1.0"
+            packageVersion = if (System.getProperty("os.name").contains("Mac")) {
+                val parts = rawVersion.split(".")
+                (if (parts.firstOrNull() == "0") "1" else parts.firstOrNull() ?: "1") +
+                    parts.drop(1).joinToString(".", prefix = if (parts.size > 1) "." else "")
+            } else {
+                rawVersion
+            }
             description = "Dayline - an independent frontend for school portals"
             copyright = "Copyright (c) 2026 blazebsc"
             vendor = "blazebsc"
