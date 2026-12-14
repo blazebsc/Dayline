@@ -49,17 +49,21 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: ./gradlew ${{ matrix.tasks }} -PversionName="$VERSION_NAME"
 
+      - name: Dump packaging logs on failure
+        if: failure()
+        run: find app/desktopApp/build/compose/logs -type f -exec echo "== {}" \; -exec cat {} \; 2>/dev/null | head -100
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: dayline-${{ matrix.label }}
           path: |
-            app/desktopApp/build/compose/binaries/main/**/*.deb
-            app/desktopApp/build/compose/binaries/main/**/*.rpm
-            app/desktopApp/build/compose/binaries/main/**/*.AppImage
-            app/desktopApp/build/compose/binaries/main/**/*.exe
-            app/desktopApp/build/compose/binaries/main/**/*.msi
-            app/desktopApp/build/compose/binaries/main/**/*.dmg
+            app/desktopApp/build/compose/binaries/main-release/**/*.deb
+            app/desktopApp/build/compose/binaries/main-release/**/*.rpm
+            app/desktopApp/build/compose/binaries/main-release/**/*.AppImage
+            app/desktopApp/build/compose/binaries/main-release/**/*.exe
+            app/desktopApp/build/compose/binaries/main-release/**/*.msi
+            app/desktopApp/build/compose/binaries/main-release/**/*.dmg
           if-no-files-found: error
 
   release:
