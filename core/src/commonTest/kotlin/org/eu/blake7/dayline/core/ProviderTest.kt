@@ -302,6 +302,27 @@ class ProviderTest {
     }
 
     @Test
+    fun attendanceWeeksCacheIsScopedPerAccount() = runTest {
+        val store = SchoolStore(MemoryKVStore(), MemorySecureStore())
+        val school = testSchool()
+        fun week(firstDay: String) = org.eu.blake7.dayline.core.model.TimetableWeek(
+            weekNumber = 1,
+            days = listOf(
+                org.eu.blake7.dayline.core.model.TimetableDay(
+                    date = kotlinx.datetime.LocalDate.parse(firstDay),
+                    dayName = "Monday",
+                    slots = emptyList(),
+                ),
+            ),
+        )
+        store.cacheAttendanceWeek(school.id, week("2026-11-30"), "child-a")
+        store.cacheAttendanceWeek(school.id, week("2026-12-07"), "child-b")
+        assertEquals(listOf("2026-11-30"), store.cachedAttendanceWeeks(school.id, "child-a").map { it.days[0].date.toString() })
+        assertEquals(listOf("2026-12-07"), store.cachedAttendanceWeeks(school.id, "child-b").map { it.days[0].date.toString() })
+        assertTrue(store.cachedAttendanceWeeks(school.id, "child-c").isEmpty())
+    }
+
+    @Test
     fun cachedNoticesAccumulateIntoDedupedHistory() = runTest {
         val store = SchoolStore(MemoryKVStore(), MemorySecureStore())
         val school = testSchool()

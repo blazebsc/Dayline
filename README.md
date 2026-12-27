@@ -65,8 +65,9 @@ Deploy your own worker (serves the app and the proxy from one URL):
 ```sh
 ./gradlew :app:webApp:wasmJsBrowserProductionWebpack :app:webApp:wasmJsBrowserDistribution
 # Workers assets cap files at 5 MiB; the wasm binaries exceed that raw.
-# Store them gzipped as .wasm.gz (the Worker serves them wrapped with
-# Content-Encoding: gzip, which browsers decompress transparently).
+# Store them gzipped as .wasm.gz: the Worker decompresses them on request and
+# serves identity bytes (pass-through Content-Encoding: gzip did not work for
+# instantiateStreaming in Chromium).
 (cd app/webApp/build/dist/wasmJs/productionExecutable && for f in *.wasm; do gzip -c "$f" > "$f.gz" && rm "$f"; done)
 npx wrangler login   # once
 npx wrangler deploy
@@ -77,12 +78,20 @@ CI can deploy too: add `CLOUDFLARE_API_TOKEN` as a repository secret and the
 
 ## Releasing
 
-Tag a version (`v1.2.3`) and push the tag: CI runs the tests, builds debug and
-release APKs plus the Play bundle, and attaches them to a GitHub Release with
-that version stamped in. Release builds sign locally through
-`keystore/keystore.properties` (gitignored); in CI, add `KEYSTORE_BASE64` and
-`KEYSTORE_PROPERTIES` secrets to sign there too. Without secrets the release
-APK is unsigned and the attached debug APK is the installable one.
+Tag a version (`v1.2.3`) and push the tag. CI runs the tests, builds one signed
+release APK (the only Android artifact attached — download and install it
+straight from the GitHub Release; no Play Store or `.aab`), and runs the
+desktop matrix to build `.exe`/`.msi`, `.dmg`, `.deb`/`.rpm`/`.AppImage` and
+attach all of them to the same Release version-stamped.
+
+Release signing uses the project keystore (`keystore/keystore.properties`,
+gitignored). The same files are stored as `KEYSTORE_BASE64` and
+`KEYSTORE_PROPERTIES` repository secrets so CI signs with the same key.
+
+The desktop app signs in to the portal in an embedded Chromium (JCEF) window;
+its CEF natives are extracted at packaging time and shipped under `lib/app/cef`.
+Saved portal sessions on desktop are stored AES-GCM-encrypted under
+`~/.dayline/` so they survive restarts.
 
 ## Licence
 
@@ -90,6 +99,7 @@ MIT. See [LICENSE](LICENSE). Contributions are accepted under the same terms.
 
 ## Development status
 
-Phases 0-2 (shell, onboarding, live authenticated school.kiwi data) done; Phase 3
-(depth) and Phase 4 (tasks, reminders, data export) shipped. See [ROADMAP.md](ROADMAP.md)
-for what ships next.
+Phases 0-5 done: Android app, limited web companion via Cloudflare Worker, and
+desktop app for Windows/macOS/Linux with a Chromium portal login. Phase 6
+(second provider, iOS) still needs a real test school/account. See
+[ROADMAP.md](ROADMAP.md) for what ships next.

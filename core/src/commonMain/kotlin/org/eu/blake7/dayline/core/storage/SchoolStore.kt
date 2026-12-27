@@ -122,20 +122,25 @@ class SchoolStore(
      * number, so year rollover cannot collide.
      * ponytail: 45-week cap bounds KV growth; enough for a full school year.
      */
-    fun cacheAttendanceWeek(schoolId: String, week: TimetableWeek) {
+    fun cacheAttendanceWeek(schoolId: String, week: TimetableWeek, accountKey: String = "") {
         val key = week.days.minOfOrNull { it.date.toString() } ?: return
-        val map = cachedAttendanceWeekMap(schoolId).toMutableMap()
+        val map = cachedAttendanceWeekMap(schoolId, accountKey).toMutableMap()
         map[key] = week
         val trimmed = map.entries.sortedBy { it.key }.takeLast(45).associate { it.key to it.value }
-        settings.put("$KEY_WEEKS$schoolId", json.encodeToString(trimmed))
+        settings.put(attendanceWeeksKey(schoolId, accountKey), json.encodeToString(trimmed))
     }
 
-    fun cachedAttendanceWeeks(schoolId: String): List<TimetableWeek> =
-        cachedAttendanceWeekMap(schoolId).values
+    fun cachedAttendanceWeeks(schoolId: String, accountKey: String = ""): List<TimetableWeek> =
+        cachedAttendanceWeekMap(schoolId, accountKey).values
             .sortedByDescending { it.days.minOfOrNull { d -> d.date } ?: LocalDate(1970, 1, 1) }
 
-    private fun cachedAttendanceWeekMap(schoolId: String): Map<String, TimetableWeek> =
-        settings.get("$KEY_WEEKS$schoolId")
+    // Account-scoped so shared-device logins / caregiver children never mix weeks
+    // in the attendance stats walk. Empty accountKey keeps the legacy single-account key.
+    private fun attendanceWeeksKey(schoolId: String, accountKey: String): String =
+        if (accountKey.isEmpty()) "$KEY_WEEKS$schoolId" else "$KEY_WEEKS$schoolId:$accountKey"
+
+    private fun cachedAttendanceWeekMap(schoolId: String, accountKey: String): Map<String, TimetableWeek> =
+        settings.get(attendanceWeeksKey(schoolId, accountKey))
             ?.let { runCatching { json.decodeFromString<Map<String, TimetableWeek>>(it) }.getOrNull() }
             ?: emptyMap()
 

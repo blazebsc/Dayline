@@ -429,7 +429,7 @@ fun MoreScreen(model: AppModel, school: School) {
                     Text("About", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "Dayline 0.1. An independent, open-source frontend for school portals.",
+                        "Dayline — an independent, open-source frontend for school portals.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

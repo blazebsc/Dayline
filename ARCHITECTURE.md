@@ -12,12 +12,14 @@ Options evaluated for "Android first, share as much as practical, prefer Kotlin"
 | Two fully native apps | No sharing, double maintenance for a solo project. Rejected. |
 
 A Kotlin/Wasm web target shipped early on, was removed (December 2026) for fetching
-nothing, then restored as a limited companion: the school server sends no
-`Access-Control-Allow-Origin`, so the browser still cannot fetch school data (see
-§6); the web build covers onboarding (portal-link mode), tasks, settings,
-export/import and portal links, and importing an Android export shows its cached
-data. Android remains the platform for live school data. The legacy JS target was
-not restored; Wasm only.
+nothing, then restored as a companion behind a same-origin Cloudflare Worker proxy
+(see §6): the school server sends no `Access-Control-Allow-Origin`, so the Worker
+proxies allowlisted portal requests and public notices, classic KAMAR logon and
+(school.kiwi) pasted session cookies all work in the browser. Tasks, settings and
+export/import are local to the tab/site storage; secrets never persist on the web.
+Android and desktop remain the native platforms; desktop runs the same shared UI
+with a desktop-shaped shell (sidebar, wide two-column dashboard). The legacy JS
+target was not restored; Wasm only for web.
 
 Toolchain (already in repo): Kotlin 2.4.21, Compose Multiplatform 1.12.2, AGP 9.5.3,
 Gradle KTS, Ktor 3.6, JDK 21.
@@ -35,10 +37,14 @@ Gradle KTS, Ktor 3.6, JDK 21.
 
 Deleted from the generated wizard scaffold: `:server` (local-first, no central server
 exists), `:app:iosApp` and the iOS targets. JVM targets of `:core` and `:app:shared`
-remain; they are what host-side unit tests run on. Desktop release packaging runs
+remain; they host the desktop app and the unit tests. Desktop release packaging runs
 with ProGuard shrinking disabled (it strips the ServiceLoader-loaded Ktor Java
 engine, crashing launch) and includes the `java.net.http` module in the runtime
-image for that engine.
+image for that engine. Desktop portal login runs in an embedded Chromium (JCEF):
+its per-OS native bundle is extracted at packaging time into `lib/app/cef` and put
+on `java.library.path` by the launcher (the dev `run` task swaps the packaged
+`$APPDIR` path for the build-dir extraction); a CEF init failure falls back to the
+paste-cookies dialog.
 
 Dependency direction: entry points, then app:shared, then core. Core knows nothing
 about Compose.
@@ -47,18 +53,20 @@ about Compose.
 
 ```
 School(id, name, portalUrl, providerType, wsUrl?, logoUrl?, availability)
-UserProfile(id, role: Student|Parent, displayName, childrenIds: List<String>)
-TimetableSlot(day, period, subject, room, teacher, startTime, endTime)
+TimetableSlot(date, period, startTime?, subject, room?, teacher?, attendanceCode?)
+TimetableWeek(weekNumber?, prevWeek?, nextWeek?, days, students, accountName?)
 Notice(id, date, category, title, body)
 CalendarEvent(id, date, title, kind)          // school events, holidays, assessments
-AttendanceDay(date, statusCodes: List<PeriodAttendance>)
+AttendanceSummary(present, late, justified, unjustified, other, unmarked)
 NceaStandard(id, name, credits, achievedAt, result)
-Task(id, title, due, source: Manual|Portal, done)   // v1: manual only
+Task(id, title, due?, notes?, done)          // local-only manual tasks
+AppSettings(themeMode, dynamicColor, startScreen, remindersEnabled, dashboard cards)
+PortalAccount(id, name, cookies, expired)    // several saved logins per school
 ```
 
-All serialisable (kotlinx-serialization). The shape deliberately supports multiple
-profiles and parent-with-multiple-children without schema churn later, but nothing in
-the UI asks about user types today; the school platform decides what a login can see.
+All serialisable (kotlinx-serialization). The shape supports multiple saved portal
+accounts and caregiver children without schema churn; the school platform decides
+what a login can see.
 
 ## 4. Provider SPI (`core/provider`)
 
@@ -125,7 +133,7 @@ selectors, defensively.
 | `/attendance`, `/attendance/week/{n}` | The week's timetable AND per-period attendance in one page (Freyberg presents them together; there is no separate timetable page) | Day blocks `div.tt-day-YYYY-MM-DD`; per period: `h6` name, `small` start time, `strong` class code, `.attendance-icon` JULOP code, trailing `small`s for teacher (often blank) and room |
 | `/results_summary` | NZQA qualifications, NCEA credit summary (NA/A/M/E counts, endorsements, UE literacy, credits attempted vs achieved) | tables + `#ncea-chart` |
 | `/results_list` | per-standard results: sections (`th.results-section-level` = NCEA level or School Assessments, header "N credits earned"), class groups (`tr.sk_thead`), standard rows (`result_title` kbd grade + `<b>CODE - Name</b>`, `result-credits`, `result-value`) | HTML |
-| `/results_all`, `/results_awards` | per-standard detail, awards | HTML, opened in the in-app portal viewer |
+| `/results_all`, `/results_awards` | per-standard detail, awards | HTML, rendered natively by the generic portal-page renderer |
 | `/notices` | authenticated daily notices (same content as the public RSS) | HTML |
 | `/calendar/month/{y}/{m}` | month grid: `td` cells with `calendar-date` day numbers and `calendar-events` badge links (`data-calendar-item-type`), prev/next month links | HTML |
 | `/student_details` | NSN, names, DOB, first attendance | table |
@@ -186,23 +194,25 @@ what the school supports. No fake integration anywhere.
    provider sends them, but a server could further restrict (contract versions, say).
 6. **No official auth flow** (no OAuth): passwords go once, over HTTPS, straight from
    the device to the school server, and are not stored on web (see section 7).
-7. **Caregiver multi-child flow** rides on the portal's "Switch Account" control;
-   unverified against a real caregiver account until Phase 5.
+7. **Caregiver multi-child flow** rides on the portal's "Switch Account" control
+   (verified against a real caregiver session, December 2026; see above).
 
 ## 7. Storage and security
 
 | Concern | Approach |
 |---------|----------|
 | School config, cached feeds | A ~40-line owned `KVStore` interface (SharedPreferences on Android, `localStorage` via `js()` interop on web, `Preferences` on JVM), chosen over a settings library after its wasmJs variant broke against the new Kotlin/Wasm wrappers; JSON-serialised values |
-| Portal password | On Android, Android Keystore-backed AES/GCM ciphertext in app storage. On web, never persisted; held in memory for the tab's lifetime only |
+| Portal password | On Android, Android Keystore-backed AES/GCM ciphertext in app storage. On desktop, AES-256/GCM ciphertext in `~/.dayline/` (key in an owner-only file; no OS keyring binding). On web, never persisted; held in memory for the tab's lifetime only |
 | Session keys | Same secure store as passwords; short-lived, re-logon on expiry |
 | Transport | HTTPS only, to the school's own host |
 | Telemetry | None. No dependency that phones home |
 | Export/import | All local data as a JSON bundle (roadmap Phase 4, format reserved in model design) |
 
 `SecureStore` is an `expect/actual` in core. The Android actual uses Keystore crypto;
-the web actual stores nothing and throws for secrets, so the UI keeps secrets in
-memory instead. The "never plaintext passwords" promise is enforceable in one place.
+the desktop actual encrypts secrets with AES-GCM under `~/.dayline/` (owner-only
+files, key kept alongside — at-rest obfuscation, not an OS keystore); the web and
+unit-test actual is memory-only, so secrets do not survive a reload. The "never
+plaintext passwords" promise is enforceable in one place.
 
 ## 8. UI architecture
 

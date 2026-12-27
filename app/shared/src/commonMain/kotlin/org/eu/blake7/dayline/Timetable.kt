@@ -418,9 +418,11 @@ fun TimetableScreen(model: AppModel, school: School) {
                         if (summary.periods > 0) {
                             AttendanceWeekCard(summary)
                             Spacer(Modifier.height(12.dp))
-                            AttendanceStatsCard(model)
-                            Spacer(Modifier.height(12.dp))
                         }
+                        // Stats stay reachable even on holiday/empty weeks so the
+                        // year/10-week check doesn't disappear outside term time.
+                        AttendanceStatsCard(model)
+                        Spacer(Modifier.height(12.dp))
                         val listState = rememberLazyListState()
                         // Open on today, when today is in the loaded week.
                         LaunchedEffect(week.weekNumber) {

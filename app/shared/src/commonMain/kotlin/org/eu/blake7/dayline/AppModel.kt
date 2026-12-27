@@ -221,6 +221,7 @@ class AppModel : PortalPagesModel(
         ncea = emptyList()
         results = emptyList()
         students = emptyList()
+        clearAttendanceStats()
         calendar = null
         calendarState = LoadState.Idle
         requestedCalendarMonth = null
@@ -384,6 +385,7 @@ class AppModel : PortalPagesModel(
             ncea = emptyList()
             results = emptyList()
             students = emptyList()
+            clearAttendanceStats()
             signInState = SignInState.Idle
             username = ""
             password = ""
@@ -446,6 +448,7 @@ class AppModel : PortalPagesModel(
         }
         accounts = accounts.filterNot { it.id == account.id } + account
         activeAccountId = account.id
+        clearAttendanceStats()
         scope.launch { store.savePortalAccounts(s.id, PortalAccountList(accounts, activeAccountId)) }
     }
 
@@ -454,6 +457,7 @@ class AppModel : PortalPagesModel(
         val s = school ?: return
         if (id == activeAccountId || accounts.none { it.id == id }) return
         activeAccountId = id
+        clearAttendanceStats()
         scope.launch {
             store.savePortalAccounts(s.id, PortalAccountList(accounts, id))
             week = null
@@ -461,6 +465,7 @@ class AppModel : PortalPagesModel(
             results = emptyList()
             students = emptyList()
             requestedWeek = null
+            clearAttendanceStats()
             refreshWeek()
             refreshNcea()
             refreshStudentDetails()
@@ -486,6 +491,7 @@ class AppModel : PortalPagesModel(
             ncea = emptyList()
             results = emptyList()
             students = emptyList()
+            clearAttendanceStats()
         }
         store.savePortalAccounts(school.id, PortalAccountList(accounts, activeAccountId))
         if (wasActive && webSession != null) {
@@ -514,7 +520,7 @@ class AppModel : PortalPagesModel(
                 students = fetched.students
                 // Cached for the Android reminder worker, offline reads and absence stats.
                 store.cacheWeek(s.id, fetched)
-                store.cacheAttendanceWeek(s.id, fetched)
+                store.cacheAttendanceWeek(s.id, fetched, attendanceScope())
                 // The portal names the logged-in account; keep the label current
                 // (migrated accounts start unnamed).
                 val active = activeAccount
@@ -643,6 +649,18 @@ class AppModel : PortalPagesModel(
 
     // ---- absence statistics -------------------------------------------------------
 
+    /** Cache scope for attendance weeks: one bucket per saved login / child. */
+    private fun attendanceScope(): String = activeAccountId ?: "default"
+
+    /** Wipe prior student's/account's stats on any identity or session switch. */
+    private fun clearAttendanceStats() {
+        attendanceStats = null
+        attendanceWeeks = emptyList()
+        attendanceStatsWeeks = 0
+        attendanceYearLoaded = false
+        attendanceStatsState = LoadState.Idle
+    }
+
     /** Aggregated over the weeks fetched on demand (the portal has no stats page). */
     var attendanceStats by mutableStateOf<AttendanceSummary?>(null)
         private set
@@ -669,19 +687,28 @@ class AppModel : PortalPagesModel(
         scope.launch {
             attendanceStatsState = LoadState.Loading
             attendanceStatsState = try {
-                var cursor = week?.takeIf { it.days.isNotEmpty() }
-                    ?: kiwi.attendanceWeek(s, cookieSession, requestedWeek)
-                store.cacheAttendanceWeek(s.id, cursor)
+                val scope = attendanceScope()
+                // Always anchor at the portal's current week — not whichever week
+                // the user happened to browse to — or "full year" would cover only
+                // the stretch backwards from that week and miss later weeks.
+                var cursor = if (viewingCurrentWeek && week != null && week!!.days.isNotEmpty()) {
+                    week!!
+                } else {
+                    kiwi.attendanceWeek(s, cookieSession, null)
+                }
+                store.cacheAttendanceWeek(s.id, cursor, scope)
                 var weeks = listOf(cursor)
                 while ((fullYear || weeks.size < WEEKS_FOR_STATS) && weeks.size < MAX_WEEKS) {
                     val prev = cursor.prevWeek ?: break
-                    val cached = store.cachedAttendanceWeeks(s.id)
+                    val cached = store.cachedAttendanceWeeks(s.id, scope)
                         .firstOrNull { it.weekNumber == prev }
                     val fetched = cached ?: kiwi.attendanceWeek(s, cookieSession, prev)
-                    store.cacheAttendanceWeek(s.id, fetched)
+                    store.cacheAttendanceWeek(s.id, fetched, scope)
                     weeks = weeks + fetched
                     cursor = fetched
                 }
+                // Identity changed while we walked the chain: drop this result.
+                if (attendanceScope() != scope) return@launch
                 attendanceWeeks = weeks.reversed().map { AttendanceSummary.ofWeek(it) }
                 attendanceStats = weeks.fold(AttendanceSummary()) { acc, w ->
                     acc + AttendanceSummary.ofWeek(w)
@@ -744,6 +771,7 @@ class AppModel : PortalPagesModel(
             ncea = emptyList()
             results = emptyList()
             students = emptyList()
+            clearAttendanceStats()
             store.savePortalAccounts(schoolId, PortalAccountList(accounts, activeAccountId))
             if (webSession != null) {
                 refreshWeek()
@@ -816,6 +844,7 @@ class AppModel : PortalPagesModel(
             ncea = emptyList()
             results = emptyList()
             students = emptyList()
+            clearAttendanceStats()
             tasks = emptyList()
             notices = emptyList()
             noticeHistory = emptyList()

@@ -33,7 +33,7 @@ jobs:
         run: ./gradlew :app:webApp:wasmJsBrowserProductionWebpack :app:webApp:wasmJsBrowserDistribution
 
       # Workers assets cap files at 5 MiB; the wasm binaries are ~8.6 MB raw
-      # and ~3.3 MB gzipped. The Worker labels them Content-Encoding: gzip.
+      # and ~3.3 MB gzipped. The Worker decompresses them and serves identity bytes.
       - name: Gzip wasm binaries for the asset limit
         if: env.SKIP != 'true'
         run: |

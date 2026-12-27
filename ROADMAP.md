@@ -32,9 +32,11 @@ public notices feed and shows real notices. Schools can be switched or reset lat
 
 ## Phase 3: Depth
 - Attendance: week summary from the JULOP codes (shipped) plus absence statistics
-  aggregated over the last 10 weeks — the portal has no stats page (`/absence_report`
+  aggregated over the last 10 weeks or the full year, with an overall attendance
+  percentage and weekly bar chart — the portal has no stats page (`/absence_report`
   is a form for reporting future absences), so Dayline walks the portal's own
-  prev-week links, caches each week and sums the JULOP codes (shipped).
+  prev-week links from the current week, caches each week per account and sums the
+  JULOP codes (shipped).
 - NCEA summary and official results views (done: credits card on More pushes a
   Results screen with per-level sections, class groups and per-standard grades,
   parsed from `/results_list`, verified against a real session on the emulator).
@@ -61,18 +63,23 @@ public notices feed and shows real notices. Schools can be switched or reset lat
   settings screen shipped: theme mode, wallpaper colors, startup screen, dashboard
   cards, reminder toggle (all persisted, exported with the data bundle)
 - Optional school directory (static JSON, non-blocking)
-- Open-source packaging: CI builds (done: GitHub Actions runs core tests and the
-  Android debug build) and signed release builds (done: local keystore wired via
-  `keystore/keystore.properties`, gitignored — swap both for a distribution keystore
-  when publishing). MIT licence added; CI release workflow builds signed-when-configured
-  artifacts on version tags.
+- Open-source packaging: CI builds (done: GitHub Actions runs core tests, Android
+  debug build, and web wasm compile check) and signed release builds (done: local
+  keystore wired via `keystore/keystore.properties`, gitignored; the same keystore is
+  stored as `KEYSTORE_BASE64`/`KEYSTORE_PROPERTIES` repository secrets so tagged
+  releases publish one signed installable APK). MIT licence added.
+- Desktop app (done: Windows exe/msi, macOS dmg, Linux deb/rpm/AppImage via the
+  `desktop` workflow; sidebar + wide dashboard layout; portal login in embedded
+  Chromium/JCEF with paste-cookies fallback; sessions persist encrypted on desktop).
+- Web companion (done: Wasm app behind the Cloudflare Worker proxy, deployed by the
+  `cloudflare` workflow; classic KAMAR logon and pasted school.kiwi cookies).
 - Caregiver multi-child flow (done, verified against a real caregiver account: the
   Profile Switcher is parsed from the pages already fetched, the More tab switches
   children via the portal's own no-auth-required switch URL and refetches)
 
 ## Phase 6: Beyond KAMAR
 - Second platform provider (SchoolBridge, SchoolPoint, Edge, or similar) via the SPI
-- iOS target re-enabled, desktop optional
+- iOS target re-enabled (desktop and web already shipped in Phase 5)
 
 ## Blockers to resolve with real accounts
 1. Does any school.kiwi school expose KAMAR WS? If none, authenticated student data
