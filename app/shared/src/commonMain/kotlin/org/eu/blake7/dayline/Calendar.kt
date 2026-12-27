@@ -8,13 +8,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -130,7 +133,7 @@ private fun MonthHeader(model: AppModel, year: Int, month: Int, prev: MonthRef?,
         Spacer(Modifier.weight(1f))
         Text(
             "${monthNames[Month(month)]} $year",
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleLarge,
         )
         Spacer(Modifier.weight(1f))
         IconButton(onClick = { next?.let(model::showCalendarMonth) }, enabled = next != null) {
@@ -154,6 +157,14 @@ private fun CalendarEventList(cal: CalendarMonth) {
         byDate.forEach { (date, events) ->
             item(key = date.toString()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (date == today) {
+                        Box(
+                            Modifier
+                                .size(8.dp)
+                                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50)),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Text(
                         formatDate(date),
                         style = MaterialTheme.typography.titleSmall,
@@ -164,20 +175,41 @@ private fun CalendarEventList(cal: CalendarMonth) {
                         },
                     )
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 events.forEach { event ->
                     PanelCard {
                         Row(
-                            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            Modifier.padding(horizontal = 14.dp, vertical = 13.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(event.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            Box(
+                                Modifier
+                                    .size(width = 4.dp, height = 22.dp)
+                                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)),
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                event.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                            )
                             if (event.kind != EventKind.Event) {
-                                AssistChip(onClick = {}, label = { Text(event.kind.name.lowercase()) })
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    event.kind.name,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier
+                                        .background(
+                                            MaterialTheme.colorScheme.secondaryContainer,
+                                            RoundedCornerShape(8.dp),
+                                        )
+                                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                                )
                             }
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                 }
                 Spacer(Modifier.height(8.dp))
             }

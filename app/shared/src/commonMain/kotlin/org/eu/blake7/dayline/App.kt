@@ -3,6 +3,7 @@ package org.eu.blake7.dayline
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
@@ -20,10 +22,13 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,7 +45,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.eu.blake7.dayline.core.model.ProviderType
 import org.eu.blake7.dayline.core.model.School
 
@@ -135,7 +142,7 @@ private fun Shell(model: AppModel, school: School) {
                     },
             ) {
                 if (model.portalPage == null) {
-                    Sidebar(visibleTabs, model, school, Modifier.width(224.dp).fillMaxHeight())
+                    Sidebar(visibleTabs, model, school, Modifier.width(252.dp).fillMaxHeight())
                 }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     ScreenContent(model, school)
@@ -149,14 +156,27 @@ private fun Shell(model: AppModel, school: School) {
                 // Standard bottom navigation: label + icon per destination. Portal pages
                 // open over the shell, so the bar steps aside while one is up.
                 if (model.portalPage == null) {
-                    NavigationBar(modifier = Modifier.align(Alignment.BottomCenter)) {
-                        visibleTabs.forEach { tab ->
-                            NavigationBarItem(
-                                selected = model.screen == tab.screen,
-                                onClick = { model.go(tab.screen) },
-                                icon = { Icon(tab.icon, contentDescription = tab.screen.label) },
-                                label = { Text(tab.screen.label) },
-                            )
+                    Column(Modifier.align(Alignment.BottomCenter)) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            tonalElevation = 0.dp,
+                        ) {
+                            visibleTabs.forEach { tab ->
+                                NavigationBarItem(
+                                    selected = model.screen == tab.screen,
+                                    onClick = { model.go(tab.screen) },
+                                    icon = { Icon(tab.icon, contentDescription = tab.screen.label) },
+                                    label = { Text(tab.screen.label) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    ),
+                                )
+                            }
                         }
                     }
                 }
@@ -166,46 +186,123 @@ private fun Shell(model: AppModel, school: School) {
     }
 }
 
-/** Desktop/tablet navigation: wordmark, labeled tab rows, school at the foot. */
+/** Desktop/tablet navigation, Material You: tonal active pill, brand mark, school chip. */
 @Composable
 private fun Sidebar(tabs: List<Tab>, model: AppModel, school: School, modifier: Modifier = Modifier) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier) {
-        Column(Modifier.fillMaxSize().padding(12.dp)) {
-            Text(
-                "Dayline",
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
-            )
-            tabs.forEach { tab ->
-                val selected = model.screen == tab.screen
+        Row(Modifier.fillMaxSize()) {
+            Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 14.dp, vertical = 18.dp)) {
                 Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(
-                            if (selected) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerLow,
-                        )
-                        .clickable { model.go(tab.screen) }
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(tab.icon, contentDescription = tab.screen.label)
+                    Box(
+                        Modifier
+                            .size(42.dp)
+                            .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(14.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "D",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
                     Spacer(Modifier.width(12.dp))
-                    Text(
-                        tab.screen.label,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    )
+                    Column {
+                        Text("Dayline", style = MaterialTheme.typography.headlineSmall)
+                        Text(
+                            "School planner",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(24.dp))
+                tabs.forEach { tab ->
+                    val selected = model.screen == tab.screen
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.extraLarge)
+                            .background(
+                                if (selected) MaterialTheme.colorScheme.secondaryContainer
+                                else MaterialTheme.colorScheme.surfaceContainerLow,
+                            )
+                            .clickable { model.go(tab.screen) }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            tab.icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            tab.screen.label,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                }
+                Spacer(Modifier.weight(1f))
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(34.dp)
+                                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                school.name.trim().take(1).uppercase().ifEmpty { "S" },
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                school.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                providerLabel(school.providerType),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Ctrl 1–5 to jump",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
             }
-            Spacer(Modifier.weight(1f))
-            Text(
-                school.name,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .width(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant),
             )
         }
     }

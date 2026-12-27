@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -112,18 +114,18 @@ fun NoticesScreen(model: AppModel, school: School) {
 @Composable
 private fun NoticeCard(notice: Notice) {
     PanelCard {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     notice.category.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.tertiary,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer,
                     modifier = Modifier
                         .background(
-                            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.12f),
+                            MaterialTheme.colorScheme.tertiaryContainer,
                             MaterialTheme.shapes.small,
                         )
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
@@ -133,9 +135,9 @@ private fun NoticeCard(notice: Notice) {
                 )
             }
             Spacer(Modifier.height(10.dp))
-            Text(notice.title, style = MaterialTheme.typography.titleMedium)
+            Text(notice.title, style = MaterialTheme.typography.titleLarge)
             if (notice.body.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
                     notice.body,
                     style = MaterialTheme.typography.bodyMedium,

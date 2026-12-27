@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -23,7 +24,6 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -68,34 +68,35 @@ private fun SlotRow(slot: TimetableSlot, highlight: Boolean) {
         Modifier.height(IntrinsicSize.Min),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Fixed-width departure column keeps every station aligned inline.
+        // Fixed-width time column keeps every period aligned.
         Text(
             slot.startTime?.let(::shortTime) ?: "",
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.End,
-            modifier = Modifier.width(64.dp),
+            modifier = Modifier.width(56.dp),
         )
-        // The line: a station dot, then track down to the next dot.
+        // Timeline: tonal station marker joined by a soft track.
         Column(
-            Modifier.padding(horizontal = 10.dp).fillMaxHeight(),
+            Modifier.padding(horizontal = 11.dp).fillMaxHeight(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            val dotColor = if (slot.attendanceCode != null) {
+                attendanceColor(slot.attendanceCode!!)
+            } else {
+                MaterialTheme.colorScheme.primary
+            }
             Box(
                 Modifier
-                    .size(10.dp)
-                    .background(
-                        if (slot.attendanceCode != null) {
-                            attendanceColor(slot.attendanceCode!!)
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                        CircleShape,
-                    ),
-            )
+                    .size(18.dp)
+                    .background(dotColor.copy(alpha = 0.16f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.size(7.dp).background(dotColor, CircleShape))
+            }
             Box(
                 Modifier
-                    .width(3.dp)
+                    .width(2.dp)
                     .weight(1f)
                     .background(MaterialTheme.colorScheme.outlineVariant, CircleShape),
             )
@@ -104,8 +105,8 @@ private fun SlotRow(slot: TimetableSlot, highlight: Boolean) {
             if (slot.period.isNotBlank()) {
                 Text(
                     slot.period,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
             Text(
@@ -132,7 +133,7 @@ private fun SlotRow(slot: TimetableSlot, highlight: Boolean) {
                     .semantics {
                         contentDescription = "Attendance: " + (julopLabel(code) ?: code)
                     }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 10.dp, vertical = 5.dp),
             )
         }
     }
@@ -189,23 +190,31 @@ private fun attendancePercentLine(s: AttendanceSummary): String? =
 
 @Composable
 private fun AttendanceWeekCard(summary: AttendanceSummary) {
-    PanelCard(Modifier.padding(horizontal = 16.dp)) {
-        Column(Modifier.padding(16.dp)) {
-            Text("Attendance this week", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(4.dp))
-            attendancePercentLine(summary)?.let { pct ->
+    PanelCard(Modifier.padding(horizontal = 20.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    pct,
+                    "Attendance this week",
                     style = MaterialTheme.typography.titleMedium,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    attendanceLine(summary),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            attendancePercentLine(summary)?.let { pct ->
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    pct.substringBefore(" "),
+                    style = MaterialTheme.typography.displaySmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                Spacer(Modifier.height(2.dp))
             }
-            Text(
-                attendanceLine(summary),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
@@ -227,7 +236,7 @@ private fun AttendanceBarChart(weeks: List<AttendanceSummary>) {
             .fillMaxWidth()
             .semantics { contentDescription = "Weekly attendance. " + spoken.joinToString(", ") },
     ) {
-        Canvas(Modifier.fillMaxWidth().height(110.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(108.dp)) {
             val slotW = size.width / values.size
             val barW = slotW * 0.55f
             values.forEachIndexed { i, v ->
@@ -279,10 +288,16 @@ private fun AttendanceBarChart(weeks: List<AttendanceSummary>) {
  */
 @Composable
 private fun AttendanceStatsCard(model: AppModel) {
-    PanelCard(Modifier.padding(horizontal = 16.dp)) {
-        Column(Modifier.padding(16.dp)) {
-            Text("Absences", style = MaterialTheme.typography.titleMedium)
+    PanelCard(Modifier.padding(horizontal = 20.dp)) {
+        Column(Modifier.padding(18.dp)) {
+            Text(
+                "Attendance history",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
             Spacer(Modifier.height(4.dp))
+            Text("Absences", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(6.dp))
             when (model.attendanceStatsState) {
                 LoadState.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -304,11 +319,16 @@ private fun AttendanceStatsCard(model: AppModel) {
                     } else {
                         attendancePercentLine(stats)?.let { pct ->
                             Text(
-                                pct,
-                                style = MaterialTheme.typography.headlineSmall,
+                                pct.substringBefore(" "),
+                                style = MaterialTheme.typography.displayMedium,
                                 color = MaterialTheme.colorScheme.primary,
                             )
-                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                "attended",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(12.dp))
                         }
                         if (model.attendanceWeeks.any { it.attendancePercent != null }) {
                             AttendanceBarChart(model.attendanceWeeks)
@@ -441,9 +461,7 @@ fun TimetableScreen(model: AppModel, school: School) {
                         ) {
                             items(week.days, key = { it.date.toString() }) { day ->
                                 DayCard(day)
-                                Spacer(Modifier.height(8.dp))
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                Spacer(Modifier.height(8.dp))
+                                Spacer(Modifier.height(12.dp))
                             }
                         }
                     }
@@ -487,18 +505,30 @@ private fun WeekHeader(model: AppModel, weekNumber: Int?, prev: Int?, next: Int?
 @Composable
 private fun DayCard(day: org.eu.blake7.dayline.core.model.TimetableDay) {
     val today: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+    val isToday = day.date == today
+    PanelCard {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(day.dayName, style = MaterialTheme.typography.titleMedium)
-                if (day.date == today) {
-                    Spacer(Modifier.width(8.dp))
-                    AssistChip(onClick = {}, label = { Text("Today") })
+                Text(day.dayName, style = MaterialTheme.typography.titleLarge)
+                if (isToday) {
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        "Today",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier
+                            .background(
+                                MaterialTheme.colorScheme.primaryContainer,
+                                CircleShape,
+                            )
+                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                    )
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
                     formatDateShort(day.date),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (day.date == today) {
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (isToday) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
@@ -506,19 +536,22 @@ private fun DayCard(day: org.eu.blake7.dayline.core.model.TimetableDay) {
                 )
             }
             if (day.slots.isEmpty()) {
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     "No classes",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                Spacer(Modifier.height(8.dp))
-                day.slots.forEach { slot ->
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(Modifier.height(12.dp))
+                day.slots.forEachIndexed { index, slot ->
                     SlotRow(slot, highlight = false)
-                    Spacer(Modifier.height(4.dp))
+                    if (index < day.slots.lastIndex) Spacer(Modifier.height(12.dp))
                 }
             }
+        }
     }
 }
 

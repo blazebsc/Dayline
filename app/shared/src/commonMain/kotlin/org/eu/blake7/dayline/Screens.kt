@@ -16,13 +16,16 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -86,24 +89,24 @@ fun ScreenScaffold(
                     Modifier
                         .widthIn(max = contentMax)
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         title,
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.headlineLarge,
                     )
                     Spacer(Modifier.weight(1f))
                     actions()
                 }
             }
-            HorizontalDivider()
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 Column(
                     Modifier
                         .widthIn(max = contentMax)
                         .fillMaxSize()
-                        .padding(top = 8.dp),
+                        .padding(top = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     content()
@@ -131,12 +134,13 @@ internal fun PanelCard(
     content: @Composable () -> Unit,
 ) {
     val colors = fill?.let { CardDefaults.cardColors(containerColor = it) } ?: CardDefaults.cardColors()
+    val elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     if (onClick != null) {
-        Card(onClick = onClick, modifier = modifier, shape = shape, colors = colors) {
+        Card(onClick = onClick, modifier = modifier, shape = shape, colors = colors, elevation = elevation) {
             Column(Modifier.fillMaxWidth()) { content() }
         }
     } else {
-        Card(modifier = modifier, shape = shape, colors = colors) {
+        Card(modifier = modifier, shape = shape, colors = colors, elevation = elevation) {
             Column(Modifier.fillMaxWidth()) { content() }
         }
     }
@@ -165,28 +169,30 @@ fun EmptyState(
     trailing: @Composable () -> Unit,
 ) {
     Column(
-        Modifier.padding(32.dp),
+        Modifier.fillMaxWidth().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // The icon sits in a tonal chip so every empty state reads the same way.
+        // Tonal icon chip, Material You style.
         Box(
             Modifier
-                .size(56.dp)
-                .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                .size(60.dp)
+                .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(20.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            icon()
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onPrimaryContainer) {
+                icon()
+            }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(18.dp))
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             body,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(18.dp))
         trailing()
     }
 }

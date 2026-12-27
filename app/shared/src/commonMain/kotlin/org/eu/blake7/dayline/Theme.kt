@@ -19,105 +19,177 @@ import androidx.compose.ui.unit.sp
 import org.eu.blake7.dayline.core.model.ThemeMode
 
 /**
- * Editorial Material: sharp corners, hairline rules, system font for all text. Colours follow the
- * wallpaper when the user leaves dynamic colour on; the fallback below is the
- * house palette (paper, ink, deep green, amber) for when they turn it off.
+ * Material You on Dayline: the Material 3 baseline tonal palette (lavender /
+ * surface neutrals in light, deep plum-charcoal in dark; wallpaper dynamic
+ * colour on Android when enabled), expressive rounded shapes and a clear
+ * system-font scale. Layout is custom — sidebar/desktop split and reorganized
+ * screens — but every surface speaks Material You.
  */
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF1F5C45),
+    primary = Color(0xFF6750A4),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFDCEEE3),
-    onPrimaryContainer = Color(0xFF0C2E21),
-    secondary = Color(0xFF5F6B64),
+    primaryContainer = Color(0xFFEADDFF),
+    onPrimaryContainer = Color(0xFF21005D),
+    secondary = Color(0xFF625B71),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE7EDE9),
-    onSecondaryContainer = Color(0xFF1E2A24),
-    tertiary = Color(0xFF8A5A00),
+    secondaryContainer = Color(0xFFE8DEF8),
+    onSecondaryContainer = Color(0xFF1D192B),
+    tertiary = Color(0xFF7D5260),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFBEED3),
-    onTertiaryContainer = Color(0xFF3F2A00),
-    background = Color(0xFFFAF7F0),
-    onBackground = Color(0xFF1E1B16),
-    surface = Color(0xFFFAF7F0),
-    onSurface = Color(0xFF1E1B16),
-    surfaceVariant = Color(0xFFEFE9DB),
-    onSurfaceVariant = Color(0xFF5F594D),
+    tertiaryContainer = Color(0xFFFFD8E4),
+    onTertiaryContainer = Color(0xFF31111D),
+    background = Color(0xFFFEF7FF),
+    onBackground = Color(0xFF1D1B20),
+    surface = Color(0xFFFEF7FF),
+    onSurface = Color(0xFF1D1B20),
+    surfaceVariant = Color(0xFFE7E0EC),
+    onSurfaceVariant = Color(0xFF49454F),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFDFBF7),
-    surfaceContainer = Color(0xFFF4EFE6),
-    surfaceContainerHigh = Color(0xFFEDE6D8),
-    surfaceContainerHighest = Color(0xFFE6DDCC),
-    outline = Color(0xFF8A8171),
-    outlineVariant = Color(0xFFDDD3BF),
-    error = Color(0xFFB42318),
+    surfaceContainerLow = Color(0xFFF7F2FA),
+    surfaceContainer = Color(0xFFF3EDF7),
+    surfaceContainerHigh = Color(0xFFECE6F0),
+    surfaceContainerHighest = Color(0xFFE6E0E9),
+    outline = Color(0xFF79747E),
+    outlineVariant = Color(0xFFCAC4D0),
+    error = Color(0xFFB3261E),
     onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFADBD7),
-    onErrorContainer = Color(0xFF5A0E08),
+    errorContainer = Color(0xFFF9DEDC),
+    onErrorContainer = Color(0xFF410E0B),
+    inverseSurface = Color(0xFF322F35),
+    inverseOnSurface = Color(0xFFF5EFF7),
+    inversePrimary = Color(0xFFD0BCFF),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF8FD0B2),
-    onPrimary = Color(0xFF06301F),
-    primaryContainer = Color(0xFF1E4A38),
-    onPrimaryContainer = Color(0xFFCDEEDD),
-    secondary = Color(0xFFB9C4BC),
-    onSecondary = Color(0xFF1E2A24),
-    secondaryContainer = Color(0xFF2E3A34),
-    onSecondaryContainer = Color(0xFFDDE8DF),
-    tertiary = Color(0xFFEFBE6B),
-    onTertiary = Color(0xFF3A2700),
-    tertiaryContainer = Color(0xFF57411A),
-    onTertiaryContainer = Color(0xFFFFE9BE),
-    background = Color(0xFF14120E),
-    onBackground = Color(0xFFF0EBE0),
-    surface = Color(0xFF14120E),
-    onSurface = Color(0xFFF0EBE0),
-    surfaceVariant = Color(0xFF2A2721),
-    onSurfaceVariant = Color(0xFFB0A696),
-    surfaceContainerLowest = Color(0xFF100F0C),
-    surfaceContainerLow = Color(0xFF1E1C17),
-    surfaceContainer = Color(0xFF23211C),
-    surfaceContainerHigh = Color(0xFF29261F),
-    surfaceContainerHighest = Color(0xFF302C25),
-    outline = Color(0xFF7A7264),
-    outlineVariant = Color(0xFF38342B),
-    error = Color(0xFFF1AFA6),
-    onError = Color(0xFF5A0E08),
-    errorContainer = Color(0xFF8C2B1E),
-    onErrorContainer = Color(0xFFFADBD7),
+    primary = Color(0xFFD0BCFF),
+    onPrimary = Color(0xFF381E72),
+    primaryContainer = Color(0xFF4F378B),
+    onPrimaryContainer = Color(0xFFEADDFF),
+    secondary = Color(0xFFCCC2DC),
+    onSecondary = Color(0xFF332D41),
+    secondaryContainer = Color(0xFF4A4458),
+    onSecondaryContainer = Color(0xFFE8DEF8),
+    tertiary = Color(0xFFEFB8C8),
+    onTertiary = Color(0xFF492532),
+    tertiaryContainer = Color(0xFF633B48),
+    onTertiaryContainer = Color(0xFFFFD8E4),
+    background = Color(0xFF141218),
+    onBackground = Color(0xFFE6E0E9),
+    surface = Color(0xFF141218),
+    onSurface = Color(0xFFE6E0E9),
+    surfaceVariant = Color(0xFF49454F),
+    onSurfaceVariant = Color(0xFFCAC4D0),
+    surfaceContainerLowest = Color(0xFF0F0D13),
+    surfaceContainerLow = Color(0xFF1D1B20),
+    surfaceContainer = Color(0xFF211F26),
+    surfaceContainerHigh = Color(0xFF2B2930),
+    surfaceContainerHighest = Color(0xFF36343B),
+    outline = Color(0xFF938F99),
+    outlineVariant = Color(0xFF49454F),
+    error = Color(0xFFF2B8B5),
+    onError = Color(0xFF601410),
+    errorContainer = Color(0xFF8C1D18),
+    onErrorContainer = Color(0xFFF9DEDC),
+    inverseSurface = Color(0xFFE6E0E9),
+    inverseOnSurface = Color(0xFF322F35),
+    inversePrimary = Color(0xFF6750A4),
 )
 
-/** System font throughout (the platform default, following the user font setting);
- *  weight, size and letter-spaced labels carry the hierarchy. */
+/** System font throughout; Material Expressive scale with tight bold headlines. */
 private val SystemTypography = Typography(
     displayLarge = TextStyle(
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 54.sp,
+        lineHeight = 58.sp,
+        letterSpacing = (-1.2).sp,
+    ),
+    displayMedium = TextStyle(
+        fontWeight = FontWeight.SemiBold,
         fontSize = 44.sp,
         lineHeight = 48.sp,
-        letterSpacing = (-0.5).sp,
+        letterSpacing = (-1).sp,
+    ),
+    displaySmall = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 36.sp,
+        lineHeight = 40.sp,
+        letterSpacing = (-0.6).sp,
+    ),
+    headlineLarge = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 31.sp,
+        lineHeight = 36.sp,
+        letterSpacing = (-0.4).sp,
     ),
     headlineMedium = TextStyle(
         fontWeight = FontWeight.SemiBold,
-        fontSize = 28.sp,
+        fontSize = 27.sp,
         lineHeight = 32.sp,
+        letterSpacing = (-0.3).sp,
     ),
     headlineSmall = TextStyle(
         fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
+        fontSize = 23.sp,
         lineHeight = 28.sp,
     ),
     titleLarge = TextStyle(
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
+        lineHeight = 25.sp,
+    ),
+    titleMedium = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+    ),
+    titleSmall = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
+        lineHeight = 19.sp,
+    ),
+    bodyLarge = TextStyle(
+        fontWeight = FontWeight.Normal,
+        fontSize = 16.sp,
         lineHeight = 24.sp,
+    ),
+    bodyMedium = TextStyle(
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+    ),
+    bodySmall = TextStyle(
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 17.sp,
     ),
     labelLarge = TextStyle(
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 20.sp,
-        letterSpacing = 1.sp,
+        letterSpacing = 0.1.sp,
     ),
+    labelMedium = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.4.sp,
+    ),
+    labelSmall = TextStyle(
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 11.sp,
+        lineHeight = 14.sp,
+        letterSpacing = 0.5.sp,
+    ),
+)
+
+/** Material You: gently rounded, with oversized containers for heroes. */
+private val DaylineShapes = Shapes(
+    extraSmall = RoundedCornerShape(4.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -138,14 +210,7 @@ fun DaylineTheme(
         colorScheme = scheme,
         typography = SystemTypography,
         motionScheme = MotionScheme.expressive(),
-        // Sharper than stock M3: print-like, not pill-like.
-        shapes = Shapes(
-            extraSmall = RoundedCornerShape(4.dp),
-            small = RoundedCornerShape(8.dp),
-            medium = RoundedCornerShape(12.dp),
-            large = RoundedCornerShape(16.dp),
-            extraLarge = RoundedCornerShape(20.dp),
-        ),
+        shapes = DaylineShapes,
         content = content,
     )
 }

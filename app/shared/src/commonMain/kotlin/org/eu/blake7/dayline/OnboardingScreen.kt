@@ -275,7 +275,3 @@ fun ConfirmResetDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
 }
 
 
-
-/*y
-Have you ever played Blox Fruits with your life on the line? While having a BUNCH of mangoes. well, this is called dark mango psychology. Because these mangoes, they are DARK.
- */
