@@ -52,9 +52,11 @@ public notices feed and shows real notices. Schools can be switched or reset lat
 ## Phase 4: Tasks and notifications (done)
 - Manual homework and assessment tracker: local-only Task list with due dates, full
   screen pushed from the dashboard card, nothing shared with the school
-- Local notifications, Android first: a periodic digest (WorkManager, 6h) covering
-  tasks due and the next class from the cached week; POST_NOTIFICATIONS requested at
-  first launch. Web stays notification-free for now
+- Local notifications, Android first: a 15-minute WorkManager pass covering tasks
+  due, the next class and portal session keep-alive, plus an exact alarm ten minutes
+  before the next class when Alarms & reminders access is granted from Settings;
+  POST_NOTIFICATIONS requested at first launch. iOS schedules task/next-class
+  reminders with UNUserNotificationCenter. Web stays notification-free for now
 - Data export and import: JSON bundle of the local KV store via the clipboard, on all
   platforms. Secrets never leave the secure store, so they are structurally excluded
 
@@ -82,7 +84,7 @@ public notices feed and shows real notices. Schools can be switched or reset lat
 - iOS target shipped: SwiftUI host in `iosApp/`, shared Compose framework
   (`iosArm64` + `iosSimulatorArm64`), WKWebView portal login, Keychain secrets,
   UserDefaults storage, Ktor Darwin networking, local task/next-class reminders
-  via UNUserNotificationCenter (background keep-alive still Android-only)
+  via UNUserNotificationCenter, and background session keep-alive via BGAppRefreshTask
 
 ## Blockers to resolve with real accounts
 1. Does any school.kiwi school expose KAMAR WS? If none, authenticated student data

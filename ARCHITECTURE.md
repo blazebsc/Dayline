@@ -216,7 +216,7 @@ what the school supports. No fake integration anywhere.
 | Session keys | Same secure store as passwords; short-lived, re-logon on expiry |
 | Transport | HTTPS only, to the school's own host |
 | Telemetry | None. No dependency that phones home |
-| iOS notes | Client, login, Keychain secrets, UserDefaults KV, tasks, export/import, portal pages and local UNUserNotificationCenter reminders (tasks at 08:00 on their due date, next/first class ten minutes before) work; background session keep-alive remains Android-only. iOS CI builds an unsigned simulator `.app`; a signed IPA/App Store build needs Apple signing on Apple hardware/CI |
+| iOS notes | Client, login, Keychain secrets, UserDefaults KV, tasks, export/import, portal pages, local UNUserNotificationCenter reminders (tasks at 08:00 on their due date, next/first class ten minutes before) and background session keep-alive (`BGAppRefreshTask` id `org.eu.blake7.dayline.refresh`, earliest 15 minutes after backgrounding, sharing `SessionKeepAlive.refresh` with Android's 15-minute WorkManager keep-alive) work. iOS CI builds an unsigned simulator `.app`; a signed IPA/App Store build needs Apple signing on Apple hardware/CI |
 | Export/import | All local data as a JSON bundle (roadmap Phase 4, format reserved in model design) |
 
 `SecureStore` is an `expect/actual` in core. The Android actual uses Keystore crypto;

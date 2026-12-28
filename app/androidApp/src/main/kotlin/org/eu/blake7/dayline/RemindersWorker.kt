@@ -26,22 +26,20 @@ import kotlin.time.Duration.Companion.minutes
 import org.eu.blake7.dayline.core.model.ProviderType
 import org.eu.blake7.dayline.core.model.minutesOf
 import org.eu.blake7.dayline.core.model.nextClassSlot
-import org.eu.blake7.dayline.core.model.PortalAccountList
 import org.eu.blake7.dayline.core.model.Task
 import org.eu.blake7.dayline.core.model.TimetableWeek
 import org.eu.blake7.dayline.core.storage.SchoolStore
 import org.eu.blake7.dayline.core.storage.createKVStore
 import org.eu.blake7.dayline.core.storage.createSecureStore
 import org.eu.blake7.dayline.core.provider.kiwi.KiwiSessionClient
+import org.eu.blake7.dayline.core.provider.kiwi.SessionKeepAlive
 import org.eu.blake7.dayline.core.provider.daylineHttpClient
 import java.util.concurrent.TimeUnit
 
 /**
  * The roadmap Phase 4 reminder: one periodic notification covering what is due (local
- * tasks) and what is next (the timetable week the app last fetched). Data comes from
- * the KV store only; the worker never touches the network or the secure store.
- * ponytail: a 6h periodic digest instead of exact per-event alarms; exact alarms are
- * the upgrade if the digest is not enough.
+ * tasks) and what is next (the timetable week the app last fetched), plus an exact
+ * alarm ten minutes before the next class and a portal session keep-alive ping.
  */
 class RemindersWorker(context: Context, params: WorkerParameters) :
     CoroutineWorker(context, params) {
@@ -135,30 +133,22 @@ class RemindersWorker(context: Context, params: WorkerParameters) :
         /** "HH:mm" → minutes since midnight; null/unparsable sorts last. */
         /**
          * Sessions die from idleness (the portal's server-side timeout), so every
-         * hour the worker touches the portal once per saved login. Sessions marked
-         * expired stay expired until the user signs in again; live ones stay live.
-         * ponytail: 15-minute pings (the WorkManager floor) trade a little radio for far fewer re-logins; the portal idle timeout measured under an hour.
+         * 15-minute worker pass touches the portal once per saved login. Sessions
+         * marked expired stay expired until the user signs in again; live ones stay
+         * live, and a network hiccup leaves the account untouched.
          */
         private suspend fun keepAlive(store: SchoolStore) {
             val school = store.loadSchool() ?: return
             if (school.providerType != ProviderType.PUBLIC_FEED) return
             val accounts = store.loadPortalAccounts(school.id)
             if (accounts.accounts.isEmpty()) return
-            val client = KiwiSessionClient(daylineHttpClient())
-            var changed = false
-            val updated = accounts.accounts.map { account ->
-                if (account.expired) return@map account
-                val alive = runCatching {
-                    client.attendanceWeek(school, account.cookies)
-                }.isSuccess
-                if (!alive) changed = true
-                if (alive) account else account.copy(expired = true)
-            }
-            if (changed) {
-                val activeStillAlive = updated.firstOrNull {
-                    it.id == accounts.activeId && !it.expired
-                }?.id ?: updated.firstOrNull { !it.expired }?.id
-                store.savePortalAccounts(school.id, PortalAccountList(updated, activeStillAlive))
+            val updated = SessionKeepAlive.refresh(
+                school,
+                accounts,
+                KiwiSessionClient(daylineHttpClient()),
+            )
+            if (updated != accounts) {
+                store.savePortalAccounts(school.id, updated)
             }
         }
 

@@ -1,8 +1,10 @@
 package org.eu.blake7.dayline
 
+import android.app.AlarmManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
@@ -28,6 +30,21 @@ actual fun supportsLocalReminders(): Boolean = true
 
 // Android schedules reminders in RemindersWorker/ClassReminderReceiver.
 actual fun syncLocalReminders(tasks: List<Task>, week: TimetableWeek?, enabled: Boolean, schoolName: String) {}
+
+actual fun exactAlarmPermissionNeeded(): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        appContext.getSystemService(AlarmManager::class.java)?.canScheduleExactAlarms() == false
+
+actual fun openExactAlarmSettings() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    runCatching {
+        appContext.startActivity(
+            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                .setData(Uri.parse("package:${appContext.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+}
 
 actual fun Modifier.gestureSafe(): Modifier = systemGestureExclusion()
 

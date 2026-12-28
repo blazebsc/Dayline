@@ -12,6 +12,8 @@ import org.eu.blake7.dayline.core.model.CalendarMonth
 import org.eu.blake7.dayline.core.model.CookieSession
 import org.eu.blake7.dayline.core.model.EventKind
 import org.eu.blake7.dayline.core.model.MonthRef
+import org.eu.blake7.dayline.core.model.PortalAccount
+import org.eu.blake7.dayline.core.model.PortalAccountList
 import org.eu.blake7.dayline.core.model.ProviderType
 import org.eu.blake7.dayline.core.model.School
 import org.eu.blake7.dayline.core.model.Student
@@ -23,6 +25,7 @@ import org.eu.blake7.dayline.core.model.nextClassSlot
 import org.eu.blake7.dayline.core.model.nextSchoolDay
 import org.eu.blake7.dayline.core.provider.kiwi.KiwiSessionClient
 import org.eu.blake7.dayline.core.provider.kiwi.SessionExpiredException
+import org.eu.blake7.dayline.core.provider.kiwi.SessionKeepAlive
 import org.eu.blake7.dayline.core.provider.kiwi.parseAccountName
 import org.eu.blake7.dayline.core.provider.kiwi.parseAmPmMinutes
 import org.eu.blake7.dayline.core.provider.kiwi.parseAttendancePage
@@ -37,7 +40,9 @@ import org.eu.blake7.dayline.core.provider.kiwi.parseStudents
 import org.eu.blake7.dayline.core.provider.Xml
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -607,6 +612,38 @@ Mr B &amp; Mrs K Carlyon
         assertEquals("Unjustified absence", julopLabel("U"))
         assertEquals("Other explained", julopLabel("O"))
         assertNull(julopLabel("Q"))
+    }
+
+    @Test
+    fun sessionKeepAliveExpiresDeadAccountsAndFallsBackToALiveOne() = runTest {
+        val engine = MockEngine { request ->
+            val cookie = request.headers.getAll("Cookie").orEmpty().joinToString(";")
+            if (cookie.contains("sk=live")) {
+                respond(ATTENDANCE_HTML, HttpStatusCode.OK)
+            } else {
+                respond(LOGIN_PAGE_HTML, HttpStatusCode.OK)
+            }
+        }
+        val client = KiwiSessionClient(HttpClient(engine))
+        val dead = PortalAccount("a1", "Old", CookieSession(mapOf("sk" to "dead")))
+        val live = PortalAccount("a2", "Live", CookieSession(mapOf("sk" to "live")))
+        val alreadyExpired = PortalAccount("a3", "Gone", CookieSession(mapOf("sk" to "x")), expired = true)
+        val accounts = PortalAccountList(listOf(dead, live, alreadyExpired), activeId = "a1")
+
+        val updated = SessionKeepAlive.refresh(testSchool(), accounts, client)
+        assertTrue(updated.accounts.first { it.id == "a1" }.expired)
+        assertFalse(updated.accounts.first { it.id == "a2" }.expired)
+        assertTrue(updated.accounts.first { it.id == "a3" }.expired)
+        assertEquals("a2", updated.activeId)
+
+        // When nothing changes the original list (and active id) is returned untouched.
+        val onlyLive = PortalAccountList(listOf(live), activeId = "a2")
+        assertEquals(onlyLive, SessionKeepAlive.refresh(testSchool(), onlyLive, client))
+
+        // A network failure is not an expired session: leave the accounts alone.
+        val offlineEngine = MockEngine { throw IllegalStateException("offline") }
+        val offlineClient = KiwiSessionClient(HttpClient(offlineEngine))
+        assertEquals(accounts, SessionKeepAlive.refresh(testSchool(), accounts, offlineClient))
     }
 
     @Test

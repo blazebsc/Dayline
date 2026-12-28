@@ -17,8 +17,14 @@ expect fun isWebTarget(): Boolean
 /** True where wallpaper-based dynamic colour exists (Android 12+). */
 expect fun supportsDynamicColor(): Boolean
 
-/** True where background reminder notifications are implemented (Android). */
+/** True where background reminder notifications are implemented (Android, iOS). */
 expect fun supportsLocalReminders(): Boolean
+
+/** Android 12+: exact alarms are denied until the user grants Alarms & reminders access. */
+expect fun exactAlarmPermissionNeeded(): Boolean
+
+/** Opens the system screen where the user can grant exact-alarm access (Android 12+). */
+expect fun openExactAlarmSettings()
 
 /** Replace scheduled local reminders from the current tasks and cached week. */
 expect fun syncLocalReminders(

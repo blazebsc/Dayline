@@ -44,9 +44,9 @@ See [PRODUCT_SPEC.md](PRODUCT_SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md) and
   The iOS app shares the full UI, uses WKWebView for portal sign-in and stores
   saved logins in the Keychain. Local reminders for upcoming tasks and the next
   class are scheduled with `UNUserNotificationCenter` (the Reminders setting
-  works on iOS); background session keep-alive stays Android-only. CI publishes
-  an unsigned simulator `.app` zip (no signed IPA/App Store build without Apple
-  signing).
+  works on iOS), and `BGAppRefreshTask` refreshes each saved portal login in the
+  background. CI publishes an unsigned simulator `.app` zip (no signed IPA/App
+  Store build without Apple signing).
 - All unit tests: `./gradlew :core:jvmTest`
 
 ## Web build limits
@@ -117,5 +117,6 @@ MIT. See [LICENSE](LICENSE). Contributions are accepted under the same terms.
 Phases 0-5 done: Android app, limited web companion via Cloudflare Worker,
 desktop app for Windows/macOS/Linux with a Chromium portal login, and an iOS app
 (SwiftUI host + shared Compose framework, WKWebView portal login, Keychain
-session storage). Phase 6's second provider still needs a real test
-school/account. See [ROADMAP.md](ROADMAP.md) for what ships next.
+session storage, local reminders and background session refresh). Phase 6's
+second provider still needs a real test school/account. See
+[ROADMAP.md](ROADMAP.md) for what ships next.

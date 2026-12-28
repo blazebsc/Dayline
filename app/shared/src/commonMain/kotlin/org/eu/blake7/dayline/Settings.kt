@@ -17,9 +17,15 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import org.eu.blake7.dayline.core.model.ThemeMode
 
 internal fun themeModeLabel(mode: ThemeMode): String = when (mode) {
@@ -114,6 +120,36 @@ private fun SettingsSwitchRow(
 
 
 
+@Composable
+private fun SettingsActionRow(
+    label: String,
+    description: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            "Open",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
 /** User choices: appearance, startup, dashboard cards and reminders. */
 @Composable
 fun SettingsScreen(model: AppModel) {
@@ -182,12 +218,23 @@ fun SettingsScreen(model: AppModel) {
             if (supportsLocalReminders()) {
                 Spacer(Modifier.height(16.dp))
 
+                var exactAlarmNeeded by remember { mutableStateOf(exactAlarmPermissionNeeded()) }
+                LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+                    exactAlarmNeeded = exactAlarmPermissionNeeded()
+                }
                 SettingsSection("Reminders") {
                     SettingsSwitchRow(
                         label = "Reminder notifications",
                         description = "Tasks due today and your next class, checked in the background",
                         checked = settings.remindersEnabled,
                     ) { on -> model.updateSettings { it.copy(remindersEnabled = on) } }
+                    if (exactAlarmNeeded && settings.remindersEnabled) {
+                        SettingsActionRow(
+                            label = "Allow exact class reminders",
+                            description = "Android needs Alarms & reminders access to alert you 10 minutes before the next class",
+                            onClick = { openExactAlarmSettings() },
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(24.dp))

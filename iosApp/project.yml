@@ -21,6 +21,10 @@ targets:
         CFBundleVersion: "1"
         ITSAppUsesNonExemptEncryption: false
         CADisableMinimumFrameDurationOnPhone: true
+        BGTaskSchedulerPermittedIdentifiers:
+          - org.eu.blake7.dayline.refresh
+        UIBackgroundModes:
+          - fetch
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
@@ -46,6 +50,8 @@ targets:
           - "$(inherited)"
           - "-framework"
           - "shared"
+          - "-framework"
+          - "BackgroundTasks"
           - "-Wl,-no_fixup_chains"
         LD_RUNPATH_SEARCH_PATHS:
           - "$(inherited)"

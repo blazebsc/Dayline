@@ -14,6 +14,10 @@ actual fun supportsLocalReminders(): Boolean = false
 
 actual fun syncLocalReminders(tasks: List<Task>, week: TimetableWeek?, enabled: Boolean, schoolName: String) {}
 
+actual fun exactAlarmPermissionNeeded(): Boolean = false
+
+actual fun openExactAlarmSettings() {}
+
 actual fun Modifier.gestureSafe(): Modifier = this
 
 @Composable

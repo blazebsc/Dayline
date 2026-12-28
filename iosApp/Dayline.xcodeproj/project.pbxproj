@@ -204,6 +204,8 @@
 					"$(inherited)",
 					"-framework",
 					shared,
+					"-framework",
+					BackgroundTasks,
 					"-Wl,-no_fixup_chains",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = org.eu.blake7.dayline;
@@ -239,6 +241,8 @@
 					"$(inherited)",
 					"-framework",
 					shared,
+					"-framework",
+					BackgroundTasks,
 					"-Wl,-no_fixup_chains",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = org.eu.blake7.dayline;

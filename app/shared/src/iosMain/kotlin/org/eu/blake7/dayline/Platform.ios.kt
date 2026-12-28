@@ -32,6 +32,10 @@ actual fun supportsDynamicColor(): Boolean = false
 
 actual fun supportsLocalReminders(): Boolean = true
 
+actual fun exactAlarmPermissionNeeded(): Boolean = false
+
+actual fun openExactAlarmSettings() {}
+
 actual fun Modifier.gestureSafe(): Modifier = this
 
 @Composable
