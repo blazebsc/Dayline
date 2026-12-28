@@ -43,8 +43,10 @@ UIKit URL/document presentation, and a `WKWebView` portal login that harvests
 `sk`/`skcsrf` from `WKHTTPCookieStore` after the logout link appears.
 
 Deleted from the generated wizard scaffold: `:server` (local-first, no central server
-exists), `:app:iosApp` and the iOS targets. JVM targets of `:core` and `:app:shared`
-remain; they host the desktop app and the unit tests. Desktop release packaging runs
+exists). The iOS scaffold was later restored as `iosApp` + `iosArm64` /
+`iosSimulatorArm64` targets above (the older `:app:iosApp` module name is gone).
+JVM targets of `:core` and `:app:shared` remain; they host the desktop app and the
+unit tests. Desktop release packaging runs
 with ProGuard shrinking disabled (it strips the ServiceLoader-loaded Ktor Java
 engine, crashing launch) and includes the `java.net.http` module in the runtime
 image for that engine. Desktop portal login runs in an embedded Chromium (JCEF):
@@ -184,8 +186,9 @@ what the school supports. No fake integration anywhere.
    HTML parsed with class selectors. It is stable (a hosted product) but unofficial:
    a school.kiwi redesign could break parsers. Parsed defensively, failures degrade to
    cached or empty states.
-2. **The login is Turnstile-gated**, so authenticated data needs a WebView or Custom
-   Tab login on Android (and later iOS). The portal's CSP forbids framing.
+2. **The login is Turnstile-gated**, so authenticated data needs a WebView login:
+   Android WebView, iOS WKWebView, or desktop embedded Chromium (JCEF). The
+   portal's CSP forbids framing, and the web build pastes session cookies instead.
 3. **CORS blocks every school fetch from a browser** (verified December 2026): the
    school server sends no `Access-Control-Allow-Origin`, so no web page could fetch
    even the public RSS feed cross-origin, and the Turnstile login cannot run
@@ -213,6 +216,7 @@ what the school supports. No fake integration anywhere.
 | Session keys | Same secure store as passwords; short-lived, re-logon on expiry |
 | Transport | HTTPS only, to the school's own host |
 | Telemetry | None. No dependency that phones home |
+| iOS gaps | Client, login, Keychain secrets, UserDefaults KV, tasks, export/import and portal pages work; background reminder notifications and background session keep-alive are Android-only so far (the iOS Settings screen hides the Reminders section). iOS CI builds an unsigned simulator `.app`; a signed IPA/App Store build needs Apple signing on Apple hardware/CI |
 | Export/import | All local data as a JSON bundle (roadmap Phase 4, format reserved in model design) |
 
 `SecureStore` is an `expect/actual` in core. The Android actual uses Keystore crypto;
