@@ -291,12 +291,21 @@ class AppModel : PortalPagesModel(
                         }
                     }
                     val list = store.loadPortalAccounts(s.id)
-                    accounts = list.accounts
+                    // Drop expired duplicates when a live login with the same account
+                    // name exists (e.g. reconnecting via "Connect portal" instead of
+                    // reviving the expired row).
+                    val cleaned = list.accounts.filterNot { candidate ->
+                        candidate.expired && list.accounts.any { live ->
+                            !live.expired && live.name.isNotBlank() &&
+                                live.name.equals(candidate.name, ignoreCase = true)
+                        }
+                    }
+                    accounts = cleaned
                     // Expired sessions must never be restored as active (they were
                     // showing "Connected" while the account row said expired).
-                    activeAccountId = list.accounts.firstOrNull { it.id == list.activeId && !it.expired }?.id
-                        ?: list.accounts.firstOrNull { !it.expired }?.id
-                    if (list.activeId != activeAccountId) {
+                    activeAccountId = cleaned.firstOrNull { it.id == list.activeId && !it.expired }?.id
+                        ?: cleaned.firstOrNull { !it.expired }?.id
+                    if (cleaned != list.accounts || list.activeId != activeAccountId) {
                         store.savePortalAccounts(s.id, PortalAccountList(accounts, activeAccountId))
                     }
                     if (webSession != null) {
@@ -434,10 +443,16 @@ class AppModel : PortalPagesModel(
     private fun saveAccount(cookieSession: CookieSession, name: String?, replaceId: String? = null) {
         val s = school ?: return
         val sk = cookieSession.cookies["sk"]
+        val cleanName = name?.trim()?.ifEmpty { null }
         val existing = when {
             // Re-authenticating a specific (expired) account revives it in place.
             replaceId != null -> accounts.firstOrNull { it.id == replaceId }
             else -> accounts.firstOrNull { sk != null && it.cookies.cookies["sk"] == sk && !it.expired }
+                // Reconnecting an expired account by name revives it instead of
+                // leaving an expired duplicate beside the new login.
+                ?: cleanName?.let { n ->
+                    accounts.firstOrNull { it.expired && it.name.equals(n, ignoreCase = true) }
+                }
         }
         val account = when {
             existing != null -> existing.copy(

@@ -1,5 +1,6 @@
 package org.eu.blake7.dayline
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
@@ -35,8 +37,10 @@ import androidx.compose.ui.unit.dp
 /** NCEA grade text → color. */
 @Composable
 private fun resultColor(result: String) = when {
-    result.contains("excellence", ignoreCase = true) -> MaterialTheme.colorScheme.primary
-    result.contains("merit", ignoreCase = true) -> MaterialTheme.colorScheme.tertiary
+    result.contains("excellence", ignoreCase = true) ||
+        result.contains("exceeding", ignoreCase = true) -> MaterialTheme.colorScheme.primary
+    result.contains("merit", ignoreCase = true) ||
+        result.contains("proficient", ignoreCase = true) -> MaterialTheme.colorScheme.tertiary
     result.contains("not achieved", ignoreCase = true) -> MaterialTheme.colorScheme.error
     else -> MaterialTheme.colorScheme.onSurface
 }
@@ -141,31 +145,37 @@ fun ResultsScreen(model: AppModel) {
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                         group.standards.forEach { standard ->
-                                            Row(
+                                            Column(
                                                 Modifier
                                                     .fillMaxWidth()
-                                                    .padding(vertical = 6.dp),
+                                                    .padding(vertical = 7.dp),
                                             ) {
-                                                Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    standard.name,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                )
+                                                Spacer(Modifier.height(2.dp))
+                                                Text(
+                                                    listOfNotNull(
+                                                        standard.id.ifEmpty { null },
+                                                        standard.grade,
+                                                        "${standard.credits} credits",
+                                                    ).joinToString(" · "),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                                if (standard.result.isNotBlank()) {
+                                                    Spacer(Modifier.height(6.dp))
+                                                    val color = resultColor(standard.result)
                                                     Text(
-                                                        standard.name,
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                    )
-                                                    Text(
-                                                        listOfNotNull(
-                                                            standard.id.ifEmpty { null },
-                                                            standard.grade,
-                                                            "${standard.credits} credits",
-                                                        ).joinToString(" · "),
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        standard.result,
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = color,
+                                                        modifier = Modifier
+                                                            .background(color.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
+                                                            .padding(horizontal = 9.dp, vertical = 3.dp),
                                                     )
                                                 }
-                                                Text(
-                                                    standard.result,
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    color = resultColor(standard.result),
-                                                )
                                             }
                                         }
                                     }

@@ -119,6 +119,9 @@ private fun AccountCard(model: AppModel) {
                             clearWebViewCookies()
                             model.openPortalLogin(reauthId = account.id)
                         }) { Text("Sign in") }
+                        IconButton(onClick = { model.removeAccount(account.id) }) {
+                            Icon(Icons.Default.Close, contentDescription = "Remove account")
+                        }
                     } else {
                         RadioButton(
                             selected = account.id == model.activeAccountId,
