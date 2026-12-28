@@ -22,6 +22,8 @@ actual fun isWebTarget(): Boolean = false
 
 actual fun supportsDynamicColor(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
+actual fun supportsLocalReminders(): Boolean = true
+
 actual fun Modifier.gestureSafe(): Modifier = systemGestureExclusion()
 
 @Composable

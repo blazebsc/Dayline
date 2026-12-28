@@ -15,6 +15,9 @@ expect fun isWebTarget(): Boolean
 /** True where wallpaper-based dynamic colour exists (Android 12+). */
 expect fun supportsDynamicColor(): Boolean
 
+/** True where background reminder notifications are implemented (Android). */
+expect fun supportsLocalReminders(): Boolean
+
 /** Opens a URL in the platform browser (portal access, school website links). */
 @Composable
 expect fun rememberOpenUrl(): (String) -> Unit

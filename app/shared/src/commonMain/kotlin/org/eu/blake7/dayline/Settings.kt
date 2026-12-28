@@ -179,14 +179,16 @@ fun SettingsScreen(model: AppModel) {
                     checked = settings.showPortalCard,
                 ) { on -> model.updateSettings { it.copy(showPortalCard = on) } }
             }
-            Spacer(Modifier.height(16.dp))
+            if (supportsLocalReminders()) {
+                Spacer(Modifier.height(16.dp))
 
-            SettingsSection("Reminders") {
-                SettingsSwitchRow(
-                    label = "Reminder notifications",
-                    description = "Tasks due today and your next class, checked in the background",
-                    checked = settings.remindersEnabled,
-                ) { on -> model.updateSettings { it.copy(remindersEnabled = on) } }
+                SettingsSection("Reminders") {
+                    SettingsSwitchRow(
+                        label = "Reminder notifications",
+                        description = "Tasks due today and your next class, checked in the background",
+                        checked = settings.remindersEnabled,
+                    ) { on -> model.updateSettings { it.copy(remindersEnabled = on) } }
+                }
             }
             Spacer(Modifier.height(24.dp))
         }

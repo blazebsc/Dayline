@@ -10,6 +10,8 @@ actual fun isWebTarget(): Boolean = false
 
 actual fun supportsDynamicColor(): Boolean = false
 
+actual fun supportsLocalReminders(): Boolean = false
+
 actual fun Modifier.gestureSafe(): Modifier = this
 
 actual fun openDocument(name: String, bytes: ByteArray) {
