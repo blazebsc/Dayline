@@ -238,7 +238,8 @@ private fun AttendanceBarChart(weeks: List<AttendanceSummary>) {
     ) {
         Canvas(Modifier.fillMaxWidth().height(108.dp)) {
             val slotW = size.width / values.size
-            val barW = slotW * 0.55f
+            // Cap bar width so a 1–3 week history doesn't render giant slabs.
+            val barW = minOf(slotW * 0.55f, 40.dp.toPx())
             values.forEachIndexed { i, v ->
                 if (v != null) {
                     val h = (size.height * (v / 100.0).toFloat()).coerceAtLeast(6f)
@@ -340,11 +341,11 @@ private fun AttendanceStatsCard(model: AppModel) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            if (model.attendanceYearLoaded) {
-                                "Across the full year · ${model.attendanceStatsWeeks} weeks"
-                            } else {
-                                "Across the last ${model.attendanceStatsWeeks} week" +
-                                    if (model.attendanceStatsWeeks == 1) "" else "s"
+                            when {
+                                model.attendanceYearLoaded ->
+                                    "Across the full year · ${model.attendanceStatsWeeks} weeks"
+                                model.attendanceStatsWeeks == 1 -> "Across 1 week"
+                                else -> "Across the last ${model.attendanceStatsWeeks} weeks"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
