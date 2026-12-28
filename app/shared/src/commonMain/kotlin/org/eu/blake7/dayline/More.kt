@@ -15,6 +15,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -384,28 +385,89 @@ fun MoreScreen(model: AppModel, school: School) {
                 Spacer(Modifier.height(16.dp))
             }
 
-            PanelCard {
-                Column(Modifier.padding(16.dp)) {
-                    Text("On the portal", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "The school's own pages, with your session. Absence reports " +
-                            "reach the office exactly like the portal's form.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Text(
+                "On the portal",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+            )
+            // Primary action: report an absence, surfaced above the lists.
+            PanelCard(
+                onClick = { model.openPortalPage(PortalPagesModel.PortalPage.Absence) },
+                fill = MaterialTheme.colorScheme.primaryContainer,
+                shape = MaterialTheme.shapes.extraLarge,
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Default.Edit,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
-                    Spacer(Modifier.height(8.dp))
-                    PortalLinkRow("Report an absence") {
-                        model.openPortalPage(PortalPagesModel.PortalPage.Absence)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Report an absence",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        Text(
+                            "Let the school office know you'll be away",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                        )
                     }
-                    nativePortalPages.forEach { (label, path) ->
-                        PortalLinkRow(label) {
-                            model.openPortalPage(PortalPagesModel.PortalPage.Tables(label, path))
+                    Icon(
+                        Icons.Default.KeyboardArrowRight,
+                        contentDescription = "Report an absence",
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+
+            PanelCard {
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    Text(
+                        "School records",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 2.dp),
+                    )
+                    nativePortalPages.forEachIndexed { index, destination ->
+                        PortalLinkRow(
+                            label = destination.label,
+                            icon = destination.icon,
+                            showDivider = index < nativePortalPages.lastIndex,
+                        ) {
+                            model.openPortalPage(
+                                PortalPagesModel.PortalPage.Tables(destination.label, destination.path),
+                            )
                         }
                     }
-                    formPortalPages.forEach { (label, path) ->
-                        PortalLinkRow(label) {
-                            model.openPortalPage(PortalPagesModel.PortalPage.Form(label, path))
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+
+            PanelCard {
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    Text(
+                        "Account & enrolment",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 12.dp, top = 6.dp, bottom = 2.dp),
+                    )
+                    formPortalPages.forEachIndexed { index, destination ->
+                        PortalLinkRow(
+                            label = destination.label,
+                            icon = destination.icon,
+                            showDivider = index < formPortalPages.lastIndex,
+                        ) {
+                            model.openPortalPage(
+                                PortalPagesModel.PortalPage.Form(destination.label, destination.path),
+                            )
                         }
                     }
                 }

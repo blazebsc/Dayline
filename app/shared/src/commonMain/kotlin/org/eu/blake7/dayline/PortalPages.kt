@@ -14,9 +14,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import org.eu.blake7.dayline.core.model.AbsenceForm
@@ -48,43 +58,66 @@ import org.eu.blake7.dayline.core.model.School
 
 
 
-/** A full-width tappable row for portal destinations: label, stretch, chevron. */
+/** A portal destination in the More menu: label, path, leading icon. */
+internal data class PortalDestination(val label: String, val path: String, val icon: ImageVector)
+
+/** Tappable grouped menu row: leading icon, label, stretch, chevron. */
 @Composable
-internal fun PortalLinkRow(label: String, onClick: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Icon(
-            Icons.Default.KeyboardArrowRight,
-            contentDescription = "Open $label",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+internal fun PortalLinkRow(
+    label: String,
+    icon: ImageVector,
+    showDivider: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.width(14.dp))
+            Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Icon(
+                Icons.Default.KeyboardArrowRight,
+                contentDescription = "Open $label",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (showDivider) {
+            HorizontalDivider(
+                Modifier.padding(start = 46.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+            )
+        }
     }
 }
 
 
-/** Portal pages with native screens: tables, documents, careers and the absence form. */
+/** Portal pages with native screens: tables, documents and careers. */
 internal val nativePortalPages = listOf(
-    "School reports" to "/reports",
-    "Caregiver details" to "/caregiver_details",
-    "Medical details" to "/medical_details",
-    "Groups" to "/groups",
-    "Financial" to "/financial",
-    "Awards" to "/results_awards",
-    "Careers and pathways" to "/careers_pathways",
+    PortalDestination("School reports", "/reports", Icons.Default.List),
+    PortalDestination("Caregiver details", "/caregiver_details", Icons.Default.Person),
+    PortalDestination("Medical details", "/medical_details", Icons.Default.Favorite),
+    PortalDestination("Groups", "/groups", Icons.Default.Face),
+    PortalDestination("Financial", "/financial", Icons.Default.ShoppingCart),
+    PortalDestination("Awards", "/results_awards", Icons.Default.Star),
+    PortalDestination("Careers and pathways", "/careers_pathways", Icons.Default.Search),
 )
 
 
 /** Portal pages whose form is rendered natively and replayed to the portal. */
 internal val formPortalPages = listOf(
-    "Change portal password" to "/details/change_password",
-    "Data sharing" to "/details/data_sharing",
-    "Course selection" to "/courseselection",
+    PortalDestination("Change portal password", "/details/change_password", Icons.Default.Lock),
+    PortalDestination("Data sharing", "/details/data_sharing", Icons.Default.Share),
+    PortalDestination("Course selection", "/courseselection", Icons.Default.CheckCircle),
 )
 
 
