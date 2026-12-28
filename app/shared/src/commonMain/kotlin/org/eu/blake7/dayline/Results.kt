@@ -56,10 +56,9 @@ fun ResultsScreen(model: AppModel) {
     ScreenScaffold(
         title = "Results",
         actions = {
-            if (model.results.isNotEmpty()) {
-                IconButton(onClick = { model.refreshResults() }, modifier = Modifier.gestureSafe()) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh results")
-                }
+            // Always available so a failed/empty first load can be retried in place.
+            IconButton(onClick = { model.refreshResults() }, modifier = Modifier.gestureSafe()) {
+                Icon(Icons.Default.Refresh, contentDescription = "Refresh results")
             }
         },
     ) {

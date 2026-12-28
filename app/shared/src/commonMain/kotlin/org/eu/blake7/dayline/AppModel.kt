@@ -398,8 +398,10 @@ class AppModel : PortalPagesModel(
             weekState = LoadState.Idle
             ncea = emptyList()
             results = emptyList()
+            resultsState = LoadState.Idle
             students = emptyList()
             clearAttendanceStats()
+            clearCalendar()
             signInState = SignInState.Idle
             username = ""
             password = ""
@@ -486,9 +488,11 @@ class AppModel : PortalPagesModel(
             students = emptyList()
             requestedWeek = null
             clearAttendanceStats()
+            clearCalendar()
             refreshWeek()
             refreshNcea()
             refreshStudentDetails()
+            refreshCalendar()
         }
     }
 
@@ -512,12 +516,14 @@ class AppModel : PortalPagesModel(
             results = emptyList()
             students = emptyList()
             clearAttendanceStats()
+            clearCalendar()
         }
         store.savePortalAccounts(school.id, PortalAccountList(accounts, activeAccountId))
         if (wasActive && webSession != null) {
             refreshWeek()
             refreshNcea()
             refreshStudentDetails()
+            refreshCalendar()
         }
     }
 
@@ -577,9 +583,15 @@ class AppModel : PortalPagesModel(
                 return@launch // switch failed; the portal stays on the current child
             }
             requestedWeek = null
+            ncea = emptyList()
+            results = emptyList()
+            resultsState = LoadState.Idle
+            clearAttendanceStats()
+            clearCalendar()
             refreshWeek()
             refreshNcea()
             refreshStudentDetails()
+            refreshCalendar()
         }
     }
 
@@ -679,6 +691,14 @@ class AppModel : PortalPagesModel(
         attendanceStatsWeeks = 0
         attendanceYearLoaded = false
         attendanceStatsState = LoadState.Idle
+        clearAllResults()
+    }
+
+    /** Calendar data belongs to the active child/login too; never show it stale. */
+    private fun clearCalendar() {
+        calendar = null
+        calendarState = LoadState.Idle
+        requestedCalendarMonth = null
     }
 
     /** Aggregated over the weeks fetched on demand (the portal has no stats page). */
@@ -792,11 +812,13 @@ class AppModel : PortalPagesModel(
             results = emptyList()
             students = emptyList()
             clearAttendanceStats()
+            clearCalendar()
             store.savePortalAccounts(schoolId, PortalAccountList(accounts, activeAccountId))
             if (webSession != null) {
                 refreshWeek()
                 refreshNcea()
                 refreshStudentDetails()
+                refreshCalendar()
             }
         }
     }
@@ -859,13 +881,12 @@ class AppModel : PortalPagesModel(
             session = null
             accounts = emptyList()
             activeAccountId = null
-            calendar = null
-            calendarState = LoadState.Idle
-            requestedCalendarMonth = null
+            clearCalendar()
             week = null
             weekState = LoadState.Idle
             ncea = emptyList()
             results = emptyList()
+            resultsState = LoadState.Idle
             students = emptyList()
             clearAttendanceStats()
             tasks = emptyList()

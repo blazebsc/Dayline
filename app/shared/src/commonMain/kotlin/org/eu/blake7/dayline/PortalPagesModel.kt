@@ -220,6 +220,13 @@ abstract class PortalPagesModel(
     val displayResults: List<NceaResultSection>
         get() = if (showAllResults) allResults else results
 
+    /** Drop cached all-years results when the active account/child changes. */
+    fun clearAllResults() {
+        showAllResults = false
+        allResults = emptyList()
+        allResultsState = LoadState.Idle
+    }
+
     fun setAllResults(all: Boolean) {
         showAllResults = all
         if (all && allResults.isEmpty() && allResultsState != LoadState.Loading) {
