@@ -6,6 +6,8 @@ import androidx.compose.ui.Modifier
 
 actual fun isWebTarget(): Boolean = true
 
+actual fun supportsDynamicColor(): Boolean = false
+
 actual fun Modifier.gestureSafe(): Modifier = this
 
 @Composable

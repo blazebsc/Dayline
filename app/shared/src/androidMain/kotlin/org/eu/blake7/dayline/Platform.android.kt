@@ -2,6 +2,7 @@ package org.eu.blake7.dayline
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
@@ -18,6 +19,8 @@ fun initAndroidPlatform(context: android.content.Context) {
 }
 
 actual fun isWebTarget(): Boolean = false
+
+actual fun supportsDynamicColor(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 actual fun Modifier.gestureSafe(): Modifier = systemGestureExclusion()
 

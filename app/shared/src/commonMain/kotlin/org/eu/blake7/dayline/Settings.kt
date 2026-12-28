@@ -138,11 +138,13 @@ fun SettingsScreen(model: AppModel) {
                         selected = settings.themeMode == mode,
                     ) { model.updateSettings { it.copy(themeMode = mode) } }
                 }
-                SettingsSwitchRow(
-                    label = "Wallpaper colors",
-                    description = "Use your device wallpaper palette (Android 12+)",
-                    checked = settings.dynamicColor,
-                ) { on -> model.updateSettings { it.copy(dynamicColor = on) } }
+                if (supportsDynamicColor()) {
+                    SettingsSwitchRow(
+                        label = "Wallpaper colors",
+                        description = "Use your device wallpaper palette (Android 12+)",
+                        checked = settings.dynamicColor,
+                    ) { on -> model.updateSettings { it.copy(dynamicColor = on) } }
+                }
             }
             Spacer(Modifier.height(16.dp))
 
