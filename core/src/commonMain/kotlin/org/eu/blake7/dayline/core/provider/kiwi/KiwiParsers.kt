@@ -661,12 +661,17 @@ internal fun parseCalendarMonth(html: String, year: Int, month: Int): CalendarMo
             )
         }
     }
+    // Encode months zero-based: year*12 + (month-1). With year*12+month a
+    // December link decoded to month 0 of the following year, crashing `Month()`.
     val navKeys = root.all(tag = "a").mapNotNull {
         Regex("calendar/month/(\\d{4})/(\\d{1,2})").find(it.attr("href") ?: "")
-            ?.groupValues?.let { g -> g[1].toInt() * 12 + g[2].toInt() }
+            ?.groupValues?.let { g ->
+                val m = g[2].toInt()
+                if (m in 1..12) g[1].toInt() * 12 + (m - 1) else null
+            }
     }.toSet().sorted()
-    val current = year * 12 + month
-    fun ref(key: Int) = MonthRef(key / 12, key % 12)
+    val current = year * 12 + (month - 1)
+    fun ref(key: Int) = MonthRef(key / 12, key % 12 + 1)
     return CalendarMonth(
         year = year,
         month = month,

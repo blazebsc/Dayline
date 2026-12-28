@@ -3,7 +3,9 @@ package org.eu.blake7.dayline
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import java.io.File
@@ -16,6 +18,8 @@ fun initAndroidPlatform(context: android.content.Context) {
 }
 
 actual fun isWebTarget(): Boolean = false
+
+actual fun Modifier.gestureSafe(): Modifier = systemGestureExclusion()
 
 @Composable
 actual fun rememberOpenUrl(): (String) -> Unit {

@@ -43,7 +43,7 @@ fun NoticesScreen(model: AppModel, school: School) {
     ScreenScaffold(
         title = "Notices",
         actions = {
-            IconButton(onClick = { model.refreshNotices() }) {
+            IconButton(onClick = { model.refreshNotices() }, modifier = Modifier.gestureSafe()) {
                 Icon(Icons.Default.Refresh, contentDescription = "Refresh notices")
             }
         },

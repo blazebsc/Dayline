@@ -2,10 +2,13 @@ package org.eu.blake7.dayline
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import java.awt.Desktop
 import java.net.URI
 
 actual fun isWebTarget(): Boolean = false
+
+actual fun Modifier.gestureSafe(): Modifier = this
 
 actual fun openDocument(name: String, bytes: ByteArray) {
     // Park the bytes in a temp file and hand them to the OS default viewer.

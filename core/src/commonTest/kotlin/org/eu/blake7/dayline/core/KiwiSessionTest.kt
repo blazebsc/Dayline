@@ -561,6 +561,21 @@ Mr B &amp; Mrs K Carlyon
     }
 
     @Test
+    fun calendarDecemberLinksDecodeToMonth12NotMonth0() {
+        // Regression: year*12 + month made a December link decode as month 0 of
+        // the next year and crashed Month(0) when navigating back from January.
+        val html = """<html><body><table><tr>
+            <td colspan="5">
+              <a href="https://freyberg.school.kiwi/calendar/month/2026/12">prev</a>
+              <a href="https://freyberg.school.kiwi/calendar/month/2027/02">next</a>
+            </td></tr></table></body></html>"""
+        val jan = parseCalendarMonth(html, 2027, 1)
+        assertEquals(MonthRef(2026, 12), jan.prevMonth)
+        assertEquals(MonthRef(2027, 2), jan.nextMonth)
+        assertEquals(12, jan.prevMonth!!.month)
+    }
+
+    @Test
     fun accountMenuNamesTheLoggedInUser() {
         assertEquals("Caregiver Name", parseAccountName(Xml.parse(SWITCHER_HTML)))
         // No account menu on a bare page: null, not a crash.

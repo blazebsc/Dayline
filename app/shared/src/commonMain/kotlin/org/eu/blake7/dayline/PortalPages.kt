@@ -137,7 +137,7 @@ fun PortalPageScreen(model: AppModel) {
     ScreenScaffold(
         title = page.title,
         actions = {
-            IconButton(onClick = { model.closePortalPage() }) {
+            IconButton(onClick = { model.closePortalPage() }, modifier = Modifier.gestureSafe()) {
                 Icon(Icons.Default.Close, contentDescription = "Close ${page.title}")
             }
         },
@@ -295,7 +295,7 @@ fun PortalFormScreen(model: AppModel) {
     ScreenScaffold(
         title = page.title,
         actions = {
-            IconButton(onClick = { model.closePortalPage() }) {
+            IconButton(onClick = { model.closePortalPage() }, modifier = Modifier.gestureSafe()) {
                 Icon(Icons.Default.Close, contentDescription = "Close ${page.title}")
             }
         },
@@ -492,7 +492,7 @@ fun AbsenceReportScreen(model: AppModel) {
     ScreenScaffold(
         title = "Report an absence",
         actions = {
-            IconButton(onClick = { model.closePortalPage() }) {
+            IconButton(onClick = { model.closePortalPage() }, modifier = Modifier.gestureSafe()) {
                 Icon(Icons.Default.Close, contentDescription = "Close absence report")
             }
         },

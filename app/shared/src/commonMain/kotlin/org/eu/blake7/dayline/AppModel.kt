@@ -832,15 +832,18 @@ class AppModel : PortalPagesModel(
                     ProviderType.PORTAL_ONLY -> emptyList()
                 }
                 latestNotices = list
-                notices = list
                 if (list.isNotEmpty()) store.cacheNotices(s.id, list)
                 noticeHistory = store.cachedNotices(s.id)
+                // Keep an active search applied after a refresh.
+                if (noticeQuery.isBlank()) notices = list else searchNotices(noticeQuery)
                 LoadState.Ready
             } catch (e: Exception) {
                 // Show whatever we cached last time rather than an empty screen.
                 val cached = store.cachedNotices(s.id)
                 latestNotices = cached
-                if (cached.isNotEmpty() && noticeQuery.isBlank()) notices = cached
+                if (cached.isNotEmpty()) {
+                    if (noticeQuery.isBlank()) notices = cached else searchNotices(noticeQuery)
+                }
                 LoadState.Error(e.message ?: "Could not load notices")
             }
         }

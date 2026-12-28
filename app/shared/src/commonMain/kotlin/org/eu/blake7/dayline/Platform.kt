@@ -1,6 +1,13 @@
 package org.eu.blake7.dayline
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+
+/**
+ * Excludes an edge control from Android's system back-gesture zone so taps near
+ * the left/right screen edge reach the control instead of acting as Back.
+ */
+expect fun Modifier.gestureSafe(): Modifier
 
 /** True on the web build, where portal fetches ride the Cloudflare Worker proxy. */
 expect fun isWebTarget(): Boolean

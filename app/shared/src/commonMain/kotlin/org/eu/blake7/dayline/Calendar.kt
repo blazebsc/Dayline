@@ -50,7 +50,7 @@ fun CalendarScreen(model: AppModel, school: School) {
         title = "Calendar",
         actions = {
             if (model.calendar != null) {
-                IconButton(onClick = { model.refreshCalendar() }) {
+                IconButton(onClick = { model.refreshCalendar() }, modifier = Modifier.gestureSafe()) {
                     Icon(Icons.Default.Refresh, contentDescription = "Refresh calendar")
                 }
             }
@@ -127,7 +127,11 @@ private fun MonthHeader(model: AppModel, year: Int, month: Int, prev: MonthRef?,
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = { prev?.let(model::showCalendarMonth) }, enabled = prev != null) {
+        IconButton(
+            onClick = { prev?.let(model::showCalendarMonth) },
+            enabled = prev != null,
+            modifier = Modifier.gestureSafe(),
+        ) {
             Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Previous month")
         }
         Spacer(Modifier.weight(1f))
@@ -136,7 +140,11 @@ private fun MonthHeader(model: AppModel, year: Int, month: Int, prev: MonthRef?,
             style = MaterialTheme.typography.titleLarge,
         )
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = { next?.let(model::showCalendarMonth) }, enabled = next != null) {
+        IconButton(
+            onClick = { next?.let(model::showCalendarMonth) },
+            enabled = next != null,
+            modifier = Modifier.gestureSafe(),
+        ) {
             Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Next month")
         }
     }

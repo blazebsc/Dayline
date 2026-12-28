@@ -2,8 +2,11 @@ package org.eu.blake7.dayline
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 
 actual fun isWebTarget(): Boolean = true
+
+actual fun Modifier.gestureSafe(): Modifier = this
 
 @Composable
 actual fun rememberOpenUrl(): (String) -> Unit = remember {

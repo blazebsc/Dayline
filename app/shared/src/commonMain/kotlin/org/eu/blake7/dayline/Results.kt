@@ -57,7 +57,7 @@ fun ResultsScreen(model: AppModel) {
         title = "Results",
         actions = {
             if (model.results.isNotEmpty()) {
-                IconButton(onClick = { model.refreshResults() }) {
+                IconButton(onClick = { model.refreshResults() }, modifier = Modifier.gestureSafe()) {
                     Icon(Icons.Default.Refresh, contentDescription = "Refresh results")
                 }
             }

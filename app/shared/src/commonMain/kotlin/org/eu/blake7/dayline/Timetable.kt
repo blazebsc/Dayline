@@ -388,7 +388,7 @@ fun TimetableScreen(model: AppModel, school: School) {
         title = "Timetable",
         actions = {
             if (model.week != null) {
-                IconButton(onClick = { model.refreshWeek() }) {
+                IconButton(onClick = { model.refreshWeek() }, modifier = Modifier.gestureSafe()) {
                     Icon(Icons.Default.Refresh, contentDescription = "Refresh timetable")
                 }
             }
@@ -484,7 +484,11 @@ private fun WeekHeader(model: AppModel, weekNumber: Int?, prev: Int?, next: Int?
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = { prev?.let(model::showWeek) }, enabled = prev != null) {
+        IconButton(
+            onClick = { prev?.let(model::showWeek) },
+            enabled = prev != null,
+            modifier = Modifier.gestureSafe(),
+        ) {
             Icon(Icons.Default.KeyboardArrowLeft, contentDescription = "Previous week")
         }
         Spacer(Modifier.weight(1f))
@@ -493,7 +497,11 @@ private fun WeekHeader(model: AppModel, weekNumber: Int?, prev: Int?, next: Int?
             style = MaterialTheme.typography.titleMedium,
         )
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = { next?.let(model::showWeek) }, enabled = next != null) {
+        IconButton(
+            onClick = { next?.let(model::showWeek) },
+            enabled = next != null,
+            modifier = Modifier.gestureSafe(),
+        ) {
             Icon(Icons.Default.KeyboardArrowRight, contentDescription = "Next week")
         }
     }

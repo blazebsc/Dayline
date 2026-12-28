@@ -42,7 +42,8 @@ function isAllowed(target, method) {
     if (SCHOOL_KIWI_PAGES.has(path)) return true;
     if (/^\/attendance\/week\/\d+$/.test(path)) return true;
     if (/^\/calendar\/month\/\d{4}\/\d{1,2}$/.test(path)) return true;
-    if (/^\/reports\/download\/[\w-]+$/.test(path)) return true;
+    // Report downloads are filenames like abc.pdf (dots allowed, no nested path).
+    if (/^\/reports\/download\/[^/]+$/.test(path)) return true;
     if (/^\/auth\/(sibling|logout)(\/|$)/.test(path) && method === "GET") return true;
     return false;
   }
