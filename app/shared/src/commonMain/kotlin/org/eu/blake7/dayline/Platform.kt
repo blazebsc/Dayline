@@ -2,6 +2,8 @@ package org.eu.blake7.dayline
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import org.eu.blake7.dayline.core.model.Task
+import org.eu.blake7.dayline.core.model.TimetableWeek
 
 /**
  * Excludes an edge control from Android's system back-gesture zone so taps near
@@ -17,6 +19,14 @@ expect fun supportsDynamicColor(): Boolean
 
 /** True where background reminder notifications are implemented (Android). */
 expect fun supportsLocalReminders(): Boolean
+
+/** Replace scheduled local reminders from the current tasks and cached week. */
+expect fun syncLocalReminders(
+    tasks: List<Task>,
+    week: TimetableWeek?,
+    enabled: Boolean,
+    schoolName: String,
+)
 
 /** Opens a URL in the platform browser (portal access, school website links). */
 @Composable

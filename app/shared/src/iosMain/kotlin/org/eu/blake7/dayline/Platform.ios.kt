@@ -16,13 +16,21 @@ import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIViewController
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
+import platform.Foundation.NSDateComponents
+import platform.UserNotifications.*
+import kotlin.time.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import org.eu.blake7.dayline.core.model.Task
+import org.eu.blake7.dayline.core.model.TimetableWeek
+import org.eu.blake7.dayline.core.model.planLocalReminders
 import platform.UIKit.UIApplication
 
 actual fun isWebTarget(): Boolean = false
 
 actual fun supportsDynamicColor(): Boolean = false
 
-actual fun supportsLocalReminders(): Boolean = false
+actual fun supportsLocalReminders(): Boolean = true
 
 actual fun Modifier.gestureSafe(): Modifier = this
 
@@ -72,4 +80,66 @@ private fun topViewController(): UIViewController? {
         controller = controller.presentedViewController
     }
     return controller
+}
+
+
+actual fun syncLocalReminders(
+    tasks: List<Task>,
+    week: TimetableWeek?,
+    enabled: Boolean,
+    schoolName: String,
+) {
+    val center = UNUserNotificationCenter.currentNotificationCenter()
+    val prefix = "dayline."
+    center.getPendingNotificationRequestsWithCompletionHandler { requests ->
+        val existing = requests.orEmpty()
+            .mapNotNull { (it as? UNNotificationRequest)?.identifier }
+            .filter { it.startsWith(prefix) }
+        if (existing.isNotEmpty()) {
+            center.removePendingNotificationRequestsWithIdentifiers(existing)
+        }
+        if (!enabled) return@getPendingNotificationRequestsWithCompletionHandler
+        val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+        val plans = planLocalReminders(
+            schoolName = schoolName,
+            tasks = tasks,
+            week = week,
+            today = now.date,
+            nowMinutes = now.hour * 60 + now.minute,
+        )
+        if (plans.isEmpty()) return@getPendingNotificationRequestsWithCompletionHandler
+        val options = UNAuthorizationOptionAlert or UNAuthorizationOptionSound or UNAuthorizationOptionBadge
+        center.requestAuthorizationWithOptions(options) { granted, _ ->
+            if (!granted) return@requestAuthorizationWithOptions
+            for (plan in plans) {
+                val content = UNMutableNotificationContent()
+                content.setTitle(plan.title)
+                content.setBody(plan.body)
+                content.setSound(UNNotificationSound.defaultSound)
+                val components = NSDateComponents()
+                components.year = plan.year.toLong()
+                components.month = plan.month.toLong()
+                components.day = plan.day.toLong()
+                components.hour = plan.hour.toLong()
+                components.minute = plan.minute.toLong()
+                val trigger = UNCalendarNotificationTrigger.triggerWithDateMatchingComponents(
+                    components,
+                    false,
+                )
+                val request = UNNotificationRequest.requestWithIdentifier(
+                    prefix + plan.id,
+                    content = content,
+                    trigger = trigger,
+                )
+                center.addNotificationRequest(request) { error ->
+                    println(
+                        "Dayline iOS reminder scheduled: ${plan.id} @ " +
+                            "${plan.year}-${plan.month}-${plan.day} " +
+                            "${plan.hour}:${plan.minute.toString().padStart(2, '0')}" +
+                            (error?.let { " error=$it" } ?: ""),
+                    )
+                }
+            }
+        }
+    }
 }

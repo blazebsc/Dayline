@@ -42,10 +42,11 @@ See [PRODUCT_SPEC.md](PRODUCT_SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md) and
   x86Sim Apple toolchain builds and runs it too
   (`x86sim dev run iosApp --phone "iPhone 17" --start`).
   The iOS app shares the full UI, uses WKWebView for portal sign-in and stores
-  saved logins in the Keychain. Background reminder notifications/session
-  keep-alive are not implemented on iOS yet (the Reminders setting is hidden),
-  and CI publishes an unsigned simulator `.app` zip (no signed IPA/App Store
-  build without Apple signing).
+  saved logins in the Keychain. Local reminders for upcoming tasks and the next
+  class are scheduled with `UNUserNotificationCenter` (the Reminders setting
+  works on iOS); background session keep-alive stays Android-only. CI publishes
+  an unsigned simulator `.app` zip (no signed IPA/App Store build without Apple
+  signing).
 - All unit tests: `./gradlew :core:jvmTest`
 
 ## Web build limits

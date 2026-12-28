@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
+import org.eu.blake7.dayline.core.model.Task
+import org.eu.blake7.dayline.core.model.TimetableWeek
 import java.io.File
 
 private lateinit var appContext: android.content.Context
@@ -23,6 +25,9 @@ actual fun isWebTarget(): Boolean = false
 actual fun supportsDynamicColor(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 actual fun supportsLocalReminders(): Boolean = true
+
+// Android schedules reminders in RemindersWorker/ClassReminderReceiver.
+actual fun syncLocalReminders(tasks: List<Task>, week: TimetableWeek?, enabled: Boolean, schoolName: String) {}
 
 actual fun Modifier.gestureSafe(): Modifier = systemGestureExclusion()
 

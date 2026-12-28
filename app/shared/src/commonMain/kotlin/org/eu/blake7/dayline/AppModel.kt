@@ -106,6 +106,22 @@ class AppModel : PortalPagesModel(
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
         settings = transform(settings)
         store.saveSettings(settings)
+        syncReminders()
+    }
+
+    /** Push the current reminder schedule to the platform (no-op where a worker owns it). */
+    private fun syncReminders() {
+        val s = school
+        if (s == null || onboardingStep != OnboardingStep.Done) {
+            syncLocalReminders(emptyList(), null, false, "Dayline")
+            return
+        }
+        syncLocalReminders(
+            tasks = tasks,
+            week = week ?: store.cachedWeek(s.id),
+            enabled = settings.remindersEnabled,
+            schoolName = s.name,
+        )
     }
 
     // ---- navigation -----------------------------------------------------------
@@ -188,16 +204,19 @@ class AppModel : PortalPagesModel(
         )
         tasks = (tasks + task).sortedWith(compareBy(nullsLast()) { it.due })
         store.saveTasks(tasks)
+        syncReminders()
     }
 
     fun toggleTask(id: String) {
         tasks = tasks.map { if (it.id == id) it.copy(done = !it.done) else it }
         store.saveTasks(tasks)
+        syncReminders()
     }
 
     fun deleteTask(id: String) {
         tasks = tasks.filterNot { it.id == id }
         store.saveTasks(tasks)
+        syncReminders()
     }
 
     fun go(screen: Screen) {
@@ -238,10 +257,12 @@ class AppModel : PortalPagesModel(
         if (s == null) {
             onboardingStep = OnboardingStep.EnterSchool
             screen = Screen.Dashboard
+            syncLocalReminders(emptyList(), null, false, "Dayline")
         } else {
             onboardingStep = OnboardingStep.Done
             screen = startScreenOrDefault(settings.startScreen)
             restoreSession()
+            syncReminders()
         }
         return null
     }
@@ -258,6 +279,7 @@ class AppModel : PortalPagesModel(
             noticeHistory = store.cachedNotices(s.id)
             screen = startScreenOrDefault(settings.startScreen)
             restoreSession()
+            syncReminders()
         }
     }
 
@@ -357,6 +379,7 @@ class AppModel : PortalPagesModel(
     fun completeOnboarding() {
         onboardingStep = OnboardingStep.Done
         restoreSession()
+        syncReminders()
     }
 
     // ---- account (KAMAR schools) ---------------------------------------------
@@ -405,6 +428,7 @@ class AppModel : PortalPagesModel(
             signInState = SignInState.Idle
             username = ""
             password = ""
+            syncReminders()
             refreshNotices()
         }
     }
@@ -524,6 +548,8 @@ class AppModel : PortalPagesModel(
             refreshNcea()
             refreshStudentDetails()
             refreshCalendar()
+        } else {
+            syncReminders()
         }
     }
 
@@ -556,6 +582,7 @@ class AppModel : PortalPagesModel(
                     }
                     store.savePortalAccounts(s.id, PortalAccountList(accounts, activeAccountId))
                 }
+                syncReminders()
                 LoadState.Ready
             } catch (e: SessionExpiredException) {
                 sessionExpired(s.id)
@@ -819,6 +846,8 @@ class AppModel : PortalPagesModel(
                 refreshNcea()
                 refreshStudentDetails()
                 refreshCalendar()
+            } else {
+                syncReminders()
             }
         }
     }
@@ -903,6 +932,7 @@ class AppModel : PortalPagesModel(
             onboardingStep = OnboardingStep.EnterSchool
             screen = Screen.Dashboard
             settings = AppSettings()
+            syncLocalReminders(emptyList(), null, false, "Dayline")
         }
     }
 }

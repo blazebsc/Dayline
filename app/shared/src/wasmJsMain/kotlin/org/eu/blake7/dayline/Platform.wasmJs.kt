@@ -3,12 +3,16 @@ package org.eu.blake7.dayline
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import org.eu.blake7.dayline.core.model.Task
+import org.eu.blake7.dayline.core.model.TimetableWeek
 
 actual fun isWebTarget(): Boolean = true
 
 actual fun supportsDynamicColor(): Boolean = false
 
 actual fun supportsLocalReminders(): Boolean = false
+
+actual fun syncLocalReminders(tasks: List<Task>, week: TimetableWeek?, enabled: Boolean, schoolName: String) {}
 
 actual fun Modifier.gestureSafe(): Modifier = this
 
