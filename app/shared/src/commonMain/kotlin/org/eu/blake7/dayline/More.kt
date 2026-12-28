@@ -58,8 +58,9 @@ private fun AccountCard(model: AppModel) {
             Text("Account", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Signed in as " +
-                    (model.activeAccount?.name?.ifEmpty { null } ?: "portal account"),
+                model.activeAccount?.let {
+                    "Signed in as " + it.name.ifEmpty { "portal account" }
+                } ?: "No active login — sign in again below",
                 style = MaterialTheme.typography.bodyLarge,
             )
 

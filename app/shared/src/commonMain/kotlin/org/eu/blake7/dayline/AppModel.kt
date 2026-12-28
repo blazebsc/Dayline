@@ -153,7 +153,7 @@ class AppModel : PortalPagesModel(
     val activeAccount: PortalAccount? get() = accounts.firstOrNull { it.id == activeAccountId }
 
     /** The active account's session: what every authenticated fetch uses. */
-    override val webSession: CookieSession? get() = activeAccount?.cookies
+    override val webSession: CookieSession? get() = activeAccount?.takeIf { !it.expired }?.cookies
     var week by mutableStateOf<TimetableWeek?>(null)
         private set
     var weekState by mutableStateOf<LoadState>(LoadState.Idle)
@@ -292,8 +292,13 @@ class AppModel : PortalPagesModel(
                     }
                     val list = store.loadPortalAccounts(s.id)
                     accounts = list.accounts
-                    activeAccountId = list.accounts.firstOrNull { it.id == list.activeId }?.id
-                        ?: list.accounts.firstOrNull()?.id
+                    // Expired sessions must never be restored as active (they were
+                    // showing "Connected" while the account row said expired).
+                    activeAccountId = list.accounts.firstOrNull { it.id == list.activeId && !it.expired }?.id
+                        ?: list.accounts.firstOrNull { !it.expired }?.id
+                    if (list.activeId != activeAccountId) {
+                        store.savePortalAccounts(s.id, PortalAccountList(accounts, activeAccountId))
+                    }
                     if (webSession != null) {
                         refreshWeek()
                         refreshNcea()
