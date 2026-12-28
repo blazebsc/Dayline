@@ -11,6 +11,12 @@ plugins {
 kotlin {
     // JVM target exists for host-side unit tests.
     jvm()
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "shared"
+            isStatic = true
+        }
+    }
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         browser()

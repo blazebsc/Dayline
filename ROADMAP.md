@@ -79,7 +79,9 @@ public notices feed and shows real notices. Schools can be switched or reset lat
 
 ## Phase 6: Beyond KAMAR
 - Second platform provider (SchoolBridge, SchoolPoint, Edge, or similar) via the SPI
-- iOS target re-enabled (desktop and web already shipped in Phase 5)
+- iOS target shipped: SwiftUI host in `iosApp/`, shared Compose framework
+  (`iosArm64` + `iosSimulatorArm64`), WKWebView portal login, Keychain secrets,
+  UserDefaults storage, Ktor Darwin networking
 
 ## Blockers to resolve with real accounts
 1. Does any school.kiwi school expose KAMAR WS? If none, authenticated student data

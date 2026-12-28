@@ -21,6 +21,9 @@ See [PRODUCT_SPEC.md](PRODUCT_SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md) and
   Cloudflare Workers on every push to `main`.
 - [`:app/desktopApp`](./app/desktopApp) is the desktop entry point (Compose for
   Desktop, bundled runtime, no Java needed for users).
+- [`iosApp`](./iosApp) is the iOS entry point: a small SwiftUI host embedding the
+  shared Compose `UIViewController`; the shared module builds `iosArm64` /
+  `iosSimulatorArm64` static frameworks (`shared.framework`).
 
 ## Building and running
 
@@ -32,6 +35,12 @@ See [PRODUCT_SPEC.md](PRODUCT_SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md) and
   `packageReleaseExe` / `packageReleaseMsi` / `packageReleaseDmg` /
   `packageReleaseRpm` for installers (each format only builds on its own OS;
   releases attach all of them to the GitHub Release)
+- iOS app: open `iosApp/Dayline.xcodeproj` in Xcode and run on an iPhone
+  simulator/device (its build phase runs
+  `./gradlew :app:shared:embedAndSignAppleFrameworkForXcode`), or regenerate the
+  project from `iosApp/project.yml` with XcodeGen. On this Linux machine the
+  x86Sim Apple toolchain builds and runs it too
+  (`x86sim dev run iosApp --phone "iPhone 17" --start`).
 - All unit tests: `./gradlew :core:jvmTest`
 
 ## Web build limits
@@ -99,7 +108,8 @@ MIT. See [LICENSE](LICENSE). Contributions are accepted under the same terms.
 
 ## Development status
 
-Phases 0-5 done: Android app, limited web companion via Cloudflare Worker, and
-desktop app for Windows/macOS/Linux with a Chromium portal login. Phase 6
-(second provider, iOS) still needs a real test school/account. See
-[ROADMAP.md](ROADMAP.md) for what ships next.
+Phases 0-5 done: Android app, limited web companion via Cloudflare Worker,
+desktop app for Windows/macOS/Linux with a Chromium portal login, and an iOS app
+(SwiftUI host + shared Compose framework, WKWebView portal login, Keychain
+session storage). Phase 6's second provider still needs a real test
+school/account. See [ROADMAP.md](ROADMAP.md) for what ships next.

@@ -10,6 +10,8 @@ plugins {
 kotlin {
     // JVM target exists for host-side unit tests.
     jvm()
+    iosArm64()
+    iosSimulatorArm64()
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         browser()
@@ -38,6 +40,10 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.ktor.clientAndroid)
+        }
+        iosMain.dependencies {
+            implementation(libs.ktor.clientDarwin)
+            implementation(libs.multiplatform.settings)
         }
         jvmMain.dependencies {
             // Desktop/tests engine: without it HttpClient{} finds no engine and

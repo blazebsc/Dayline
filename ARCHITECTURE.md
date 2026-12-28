@@ -33,7 +33,14 @@ Gradle KTS, Ktor 3.6, JDK 21.
 :app:androidApp    Android entry point (Activity, permissions)
 :app:webApp        Web entry point (Kotlin/Wasm viewport, index.html; Cloudflare Workers)
 :app:desktopApp    Desktop entry point (Compose Desktop window; bundled JRE)
+iosApp             iOS SwiftUI host + Xcode project (embeds shared.framework)
 ```
+
+The shared module also builds `iosArm64` and `iosSimulatorArm64` static
+frameworks. iOS actuals live in `core/src/iosMain` and `app/shared/src/iosMain`:
+`NSUserDefaults` KV, Keychain secrets (`KeychainSettings`), Ktor Darwin engine,
+UIKit URL/document presentation, and a `WKWebView` portal login that harvests
+`sk`/`skcsrf` from `WKHTTPCookieStore` after the logout link appears.
 
 Deleted from the generated wizard scaffold: `:server` (local-first, no central server
 exists), `:app:iosApp` and the iOS targets. JVM targets of `:core` and `:app:shared`

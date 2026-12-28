@@ -1,0 +1,47 @@
+name: ios
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Build shared framework
+        run: ./gradlew :app:shared:linkDebugFrameworkIosSimulatorArm64
+
+      - name: Build iOS simulator app
+        run: |
+          xcodebuild \
+            -project iosApp/Dayline.xcodeproj \
+            -scheme Dayline \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -derivedDataPath build/ios \
+            build
+
+      - name: Package simulator app
+        run: |
+          cd build/ios/Build/Products/Debug-iphonesimulator
+          ditto -c -k --keepParent Dayline.app Dayline-ios-simulator.zip
+
+      - name: Upload simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: dayline-ios-simulator
+          path: build/ios/Build/Products/Debug-iphonesimulator/Dayline-ios-simulator.zip
+          if-no-files-found: error
