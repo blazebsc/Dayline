@@ -45,8 +45,9 @@ See [PRODUCT_SPEC.md](PRODUCT_SPEC.md), [ARCHITECTURE.md](ARCHITECTURE.md) and
   saved logins in the Keychain. Local reminders for upcoming tasks and the next
   class are scheduled with `UNUserNotificationCenter` (the Reminders setting
   works on iOS), and `BGAppRefreshTask` refreshes each saved portal login in the
-  background. CI publishes an unsigned simulator `.app` zip (no signed IPA/App
-  Store build without Apple signing).
+  background. CI publishes an unsigned `.ipa` for sideloading (AltStore,
+  Sideloadly) plus an unsigned simulator `.app` zip; a directly installable
+  signed IPA/App Store build needs Apple signing credentials.
 - All unit tests: `./gradlew :core:jvmTest`
 
 ## Web build limits
@@ -95,9 +96,11 @@ CI can deploy too: add `CLOUDFLARE_API_TOKEN` as a repository secret and the
 
 Tag a version (`v1.2.3`) and push the tag. CI runs the tests, builds one signed
 release APK (the only Android artifact attached — download and install it
-straight from the GitHub Release; no Play Store or `.aab`), and runs the
-desktop matrix to build `.exe`/`.msi`, `.dmg`, `.deb`/`.rpm`/`.AppImage` and
-attach all of them to the same Release version-stamped.
+straight from the GitHub Release; no Play Store or `.aab`), builds the iOS
+app and attaches an unsigned `.ipa` (re-sign with AltStore/Sideloadly, or with
+your own Apple developer certificate for direct install), and runs the desktop
+matrix to build `.exe`/`.msi`, `.dmg`, `.deb`/`.rpm`/`.AppImage` and attach all
+of them to the same Release version-stamped.
 
 Release signing uses the project keystore (`keystore/keystore.properties`,
 gitignored). The same files are stored as `KEYSTORE_BASE64` and
